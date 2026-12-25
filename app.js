@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.4';
+const VERSION = '4.6';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -413,6 +413,9 @@ function render(pack) {
   LS.set(sumKey(place), { t: r0(cur.temp), k: isNight(cur.t, today) && (cur.kind === 'clear' || cur.kind === 'partly') ? cur.kind : cur.kind });
   renderCities();
   $('hero-ic').innerHTML = ic(cur.kind, isNight(cur.t, today));
+  { const nt = isNight(cur.t, today), k = cur.kind;
+    const gw = nt ? 'rgba(200,210,255,.28)' : ['clear', 'partly'].includes(k) ? 'rgba(255,205,80,.55)' : ['rain', 'heavy', 'drizzle'].includes(k) ? 'rgba(79,193,230,.45)' : k === 'storm' ? 'rgba(255,90,120,.4)' : ['snow', 'sleet'].includes(k) ? 'rgba(255,255,255,.4)' : 'rgba(190,205,240,.3)';
+    $('hero-glow').style.setProperty('--gw', gw); }
   { const nt = isNight(cur.t, today); let w = weatherWord(cur.kind, cur.cloud); if (nt && cur.kind === 'clear') w = ['Ciel clair', 'sun']; $('hero-desc').innerHTML = `<span style="color:${WCOL[w[1]]}">${w[0]}</span>`; }
   $('hero-ress').textContent = `Ressenti ${r0(cur.feels)}° · Max ${r0(today?.tmax)}° · Min ${r0(today?.tmin)}°`;
   const next24 = H.slice(i0, i0 + 24);
@@ -691,7 +694,8 @@ function renderAlerts(i0) {
   else if (tmin <= 0) out.push(['#4f96e6', 'Gel', `Jusqu’à ${r0(tmin)} °C, routes glissantes possibles`]);
   const tmax = Math.max(...hs.map(o => o.temp));
   if (tmax >= 33) out.push(['#e8452c', 'Fortes chaleurs', `Jusqu’à ${r0(tmax)} °C`]);
-  $('alerts').innerHTML = out.map(([c, t, s]) => `<div class="alert" style="--c:${c}"><b>${esc(t)}</b><span>${esc(s)}</span></div>`).join('') +
+  const AI = { 'Gel': 'neige', 'Fortes gelées': 'neige', 'Vent violent': 'vent', 'Vent fort': 'vent', 'Risque d’orage': 'orage', 'Neige': 'neige', 'Fortes pluies': 'pluie', 'Pluies abondantes': 'pluie', 'Fortes chaleurs': 'soleil' };
+  $('alerts').innerHTML = out.map(([c, t, s]) => `<div class="alert${AI[t] ? '' : ' noimg'}" style="--c:${c}">${AI[t] ? `<img src="img/${AI[t]}.webp" alt="">` : ''}<b>${esc(t)}</b><span>${esc(s)}</span></div>`).join('') +
     (out.length ? '<div class="small mute">Calculé à partir des modèles. Vigilance officielle : <a href="https://vigilance.meteofrance.fr/" style="color:var(--ink)">vigilance.meteofrance.fr</a></div>' : '');
   $('alerts').classList.toggle('hidden', !out.length);
 }
@@ -719,7 +723,35 @@ function renderDetails(base, cur, today, i0) {
   const sd = at('snow_depth');
   if (sd != null && sd > 0.01) tiles.push(['Neige au sol', r0(sd * 100) + ' cm', 'estimation du modèle']);
   if (today?.sun) { const [a, b] = [today.sun.rise.slice(11, 16), today.sun.set.slice(11, 16)]; const m = (+b.slice(0, 2) * 60 + +b.slice(3)) - (+a.slice(0, 2) * 60 + +a.slice(3)); tiles.push(['Durée du jour', `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`, `Lever ${a} · coucher ${b}`]); }
-  $('tiles').innerHTML = tiles.map(([a, b, c]) => `<div class="tile"><div class="small mute">${esc(a)}</div><div class="v">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`).join('');
+  const TI = { 'Vent': 'vent', 'Visibilité': 'brouillard', 'Indice UV': 'soleil', 'Ensoleillement': 'soleil', 'Neige au sol': 'neige', 'Altitude du 0 °C': 'neige', 'Humidité': 'averses', 'Pression': 'nuageux' };
+  const TC = { 'Vent': '#ffb347', 'Ressenti': tColor(cur.feels), 'Indice UV': '#ffd34d', 'Ensoleillement': '#ffd34d', 'Humidité': '#5fe3ff', 'Altitude du 0 °C': '#cfe0ff', 'Neige au sol': '#fff' };
+  // Boussole du vent + course du soleil
+  const comp = `<div class="viz"><svg viewBox="0 0 120 120" class="compass" aria-label="Vent de ${dirTxt(cur.wd)}">
+      <circle cx="60" cy="60" r="52" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.2)"/>
+      ${Array.from({ length: 36 }, (_, i) => { const a = i * 10 * Math.PI / 180, r1_ = i % 9 === 0 ? 42 : 47; return `<line x1="${60 + Math.sin(a) * r1_}" y1="${60 - Math.cos(a) * r1_}" x2="${60 + Math.sin(a) * 51}" y2="${60 - Math.cos(a) * 51}" stroke="rgba(255,255,255,${i % 9 === 0 ? .7 : .25})" stroke-width="${i % 9 === 0 ? 2 : 1}"/>`; }).join('')}
+      ${[['N', 60, 26], ['E', 94, 64], ['S', 60, 100], ['O', 26, 64]].map(([l, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="800" fill="${l === 'N' ? '#f3d27a' : 'rgba(255,255,255,.75)'}">${l}</text>`).join('')}
+      <g class="needle" style="transform:rotate(${(cur.wd + 180) % 360}deg)"><path d="M60 22 L68 62 L60 56 L52 62 Z" fill="#ffb347"/><path d="M60 98 L64 62 L60 66 L56 62 Z" fill="rgba(255,179,71,.35)"/></g>
+      <circle cx="60" cy="60" r="4" fill="#0b1433" stroke="#ffb347" stroke-width="2"/>
+    </svg><div><div class="small mute">Vent de ${dirTxt(cur.wd)}</div><div class="v" style="color:#ffb347">${r0(cur.ws)} km/h</div><div class="small mute">rafales ${r0(cur.wg)} km/h</div></div></div>`;
+  let sun = '';
+  if (today?.sun) {
+    const m = s => +s.slice(11, 13) * 60 + +s.slice(14, 16), a = m(today.sun.rise), b = m(today.sun.set);
+    const nowM = +cur.t.slice(11, 13) * 60 + new Date().getMinutes(), f = Math.max(0, Math.min(1, (nowM - a) / (b - a))), up = nowM > a && nowM < b;
+    const X = q => 14 + q * 152, Y = q => 74 - Math.sin(q * Math.PI) * 58;
+    let path = ''; for (let i = 0; i <= 40; i++) path += (i ? 'L' : 'M') + X(i / 40).toFixed(1) + ' ' + Y(i / 40).toFixed(1);
+    let done = ''; for (let i = 0; i <= 40 * f; i++) done += (i ? 'L' : 'M') + X(i / 40).toFixed(1) + ' ' + Y(i / 40).toFixed(1);
+    sun = `<div class="viz"><svg viewBox="0 0 180 92" class="sunarc" aria-label="Course du soleil">
+      <defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#ff9f5a"/><stop offset=".5" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff9f5a"/></linearGradient></defs>
+      <line x1="6" y1="74" x2="174" y2="74" stroke="rgba(255,255,255,.25)"/>
+      <path d="${path}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="2" stroke-dasharray="3 4"/>
+      ${done ? `<path d="${done}" fill="none" stroke="url(#sg)" stroke-width="3" stroke-linecap="round"/>` : ''}
+      ${up ? `<circle cx="${X(f)}" cy="${Y(f)}" r="12" fill="rgba(255,211,77,.25)"/><circle cx="${X(f)}" cy="${Y(f)}" r="6.5" fill="#ffd34d"/>` : ''}
+      <text x="14" y="88" font-size="10" fill="rgba(255,255,255,.75)" text-anchor="middle">${today.sun.rise.slice(11, 16)}</text>
+      <text x="166" y="88" font-size="10" fill="rgba(255,255,255,.75)" text-anchor="middle">${today.sun.set.slice(11, 16)}</text>
+    </svg><div><div class="small mute">${up ? 'Soleil levé' : nowM < a ? 'Lever à ' + today.sun.rise.slice(11, 16) : 'Soleil couché'}</div><div class="v" style="color:#ffd34d">${Math.floor((b - a) / 60)} h ${String((b - a) % 60).padStart(2, '0')}</div><div class="small mute">de jour aujourd’hui</div></div></div>`;
+  }
+  $('viz').innerHTML = comp + sun;
+  $('tiles').innerHTML = tiles.filter(([a]) => a !== 'Vent' && a !== 'Durée du jour').map(([a, b, c]) => `<div class="tile" style="${TC[a] ? '--tc:' + TC[a] : ''}">${TI[a] ? `<img src="img/${TI[a]}.webp" alt="">` : ''}<div class="small mute">${esc(a)}</div><div class="v">${esc(b)}</div><div class="small mute">${esc(c)}</div></div>`).join('');
 }
 
 /* ---------- Partage ---------- */

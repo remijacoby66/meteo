@@ -171,6 +171,34 @@ img.ic{object-fit:contain}
 .hero-band{margin:0 -16px;padding:0 16px}
 #hero{display:flex!important;align-items:center;gap:6px;padding:16px 0 4px!important;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 #hero .hn{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+#hero-ic-w{position:relative;flex:none}
+#hero-ic-w .glow{position:absolute;inset:-28px;border-radius:50%;background:radial-gradient(circle,var(--gw,rgba(243,210,122,.45)) 0%,transparent 65%);filter:blur(6px);animation:pulse 5s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.8}}
+#hero-ic-w .ic{position:relative}
+.card{position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);pointer-events:none}
+.h2i h2{position:relative}
+.h2i h2::after{content:'';display:block;width:28px;height:3px;border-radius:2px;background:var(--acc);margin-top:5px;opacity:.85}
+#rubs a{min-height:34px!important;font-size:13px!important;padding:0 12px!important}
+main:not(.hidden),#v-radar:not(.hidden){animation:fadein .28s ease-out}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
+.tile{position:relative}
+.tile img{position:absolute;right:8px;top:8px;width:34px;height:34px;opacity:.95}
+.tile .v{color:var(--tc,var(--ink))}
+.alert{display:grid!important;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:2px 12px}
+.alert img{grid-row:span 2;width:44px;height:44px}
+.alert.noimg{display:flex!important;flex-direction:column;align-items:flex-start}
+#viz{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:10px}
+.viz{display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.viz .v{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1.15}
+.compass{width:92px;height:92px;flex:none}
+.viz>div{min-width:0}
+.compass .needle{transform-origin:60px 60px;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+.sunarc{width:160px;height:82px;flex:none}
+.brief{background:linear-gradient(160deg,rgba(243,210,122,.10),rgba(9,17,44,.34) 45%)!important;border-color:rgba(243,210,122,.28)!important}
+.skel{border-radius:12px;background:linear-gradient(90deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.06) 100%);background-size:200% 100%;animation:shim 1.3s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+#brief .skel{height:22px;margin:6px 0}
 #hero-t{font-size:64px!important}
 #hero-desc{font-size:19px!important}
 #hero-ress{font-size:14px}
@@ -222,7 +250,7 @@ body.hdr-hide .hgrp{top:0}
 
   <div class="sec" id="r-now">
     <section id="hero" aria-live="polite">
-      <div id="hero-ic"></div>
+      <div id="hero-ic-w"><div class="glow" id="hero-glow"></div><div id="hero-ic"></div></div>
       <div class="hn">
         <div id="hero-t">--°</div>
         <div><div id="hero-desc">Chargement…</div><div id="hero-ress" class="mute"></div></div>
@@ -230,7 +258,7 @@ body.hdr-hide .hgrp{top:0}
     </section>
     <div class="card brief">
       <div class="brief-h"><h2>En bref</h2><span class="cpill"><i id="conf-i"></i><b id="conf-v">–</b></span></div>
-      <ul id="brief"></ul>
+      <ul id="brief"><li class="skel"></li><li class="skel" style="width:85%"></li><li class="skel" style="width:70%"></li></ul>
       <div class="small mute" id="conf-txt"></div>
     </div>
   </div>
@@ -256,6 +284,7 @@ body.hdr-hide .hgrp{top:0}
 
   <div class="card sec" id="r-det">
     <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l6-10 4 6 2-3 4 7z"/><circle cx="17" cy="6" r="2"/></svg><h2>En ce moment</h2></div>
+    <div id="viz"></div>
     <div id="tiles"></div>
   </div>
 
@@ -453,6 +482,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=4.4"></script>
+<script src="app.js?v=4.6"></script>
 </body>
 </html>
