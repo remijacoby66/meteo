@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.2';
+const VERSION = '4.3';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -827,7 +827,7 @@ const note = s => { $('rad-note').textContent = s; };
    et le temps est interpolé entre deux heures pour une animation continue. */
 let mode = 'radar', fl = 'pr', G = null, gLayer = null, gLoading = false, cur = 0, raf = 0, last = 0;
 const SPANS = { h8: 8, d4: 96 };
-const SPEED = { radar: 1.6, h8: 1.4, d4: 9 }; // unités par seconde (images ou heures)
+const SPEED = { radar: 0.75, h8: 0.6, d4: 4 }; // unités par seconde (images ou heures)
 const SCALES = {
   pr: { stops: [[0.06, [110, 205, 255, 0]], [0.1, [110, 205, 255, 0.62]], [0.5, [0, 150, 255, 0.78]], [1, [0, 200, 120, 0.84]], [2.5, [255, 225, 0, 0.88]], [5, [255, 140, 0, 0.9]], [10, [240, 30, 30, 0.93]], [20, [200, 0, 200, 0.95]]], lbl: ['0,1', '1', '5', '20 mm/h'] },
   sn: { stops: [[0.02, [255, 255, 255, 0]], [0.05, [255, 255, 255, 0.72]], [0.5, [200, 170, 255, 0.86]], [2, [150, 90, 255, 0.92]], [5, [110, 40, 230, 0.95]]] },
@@ -995,7 +995,7 @@ function play(on) {
         v = cur + dt * SPEED.radar;
         if (Math.floor(v) !== Math.floor(cur) || v >= maxT()) showT(Math.min(maxT(), Math.floor(v))); cur = v;
       } else showT(v);
-      if (v >= maxT()) hold = 1.2;
+      if (v >= maxT()) hold = 2;
     }
     raf = requestAnimationFrame(step);
   };
