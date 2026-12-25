@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '2.2';
+const VERSION = '3.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -56,6 +56,9 @@ const API = 'https://api.open-meteo.com/v1/forecast';
 
 let place = LS.get('mm_place', null);
 let favs = LS.get('mm_favs', []);
+let stars = LS.get('mm_stars', null);
+if (!stars) { stars = place ? [place] : []; LS.set('mm_stars', stars); }
+const same = (a, b) => a && b && Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
 let D = null;
 
 /* ---------- Outils ---------- */
@@ -83,11 +86,16 @@ function wsd(list) { const m = wmean(list); if (m == null || list.length < 2) re
 
 /* ---------- Icônes ---------- */
 const SUN = '<circle cx="32" cy="28" r="10" fill="#f7e463"/><g stroke="#f7e463" stroke-width="3" stroke-linecap="round"><path d="M32 8v5M32 43v5M12 28h5M47 28h5M18 14l3.5 3.5M42.5 38.5 46 42M18 42l3.5-3.5M42.5 17.5 46 14"/></g>';
-const MOON = '<path d="M38 12a16 16 0 1 0 12 26A13 13 0 0 1 38 12z" fill="#d9defa"/>';
-const CLOUD = (y = 0, c = '#eef2ff') => `<path transform="translate(0 ${y})" d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 3A8.5 8.5 0 0 0 20 50z" fill="${c}"/>`;
+const MOON = '<defs><radialGradient id="mg" cx="35%" cy="35%" r="70%"><stop offset="0" stop-color="#fff8dc"/><stop offset="1" stop-color="#e9c46a"/></radialGradient></defs><circle cx="32" cy="30" r="22" fill="#f3d27a" opacity=".16"/><path d="M38 12a16 16 0 1 0 12 26A13 13 0 0 1 38 12z" fill="url(#mg)"/><circle cx="48" cy="14" r="1.4" fill="#fff"/><circle cx="54" cy="24" r="1" fill="#fff"/>';
+const CLOUD = (y = 0, c = '#eef2ff') => `<path transform="translate(0 ${y})" d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 3A8.5 8.5 0 0 0 20 50z" fill="${c}" stroke="#7f9cc8" stroke-width="1.4" opacity=".96"/>`;
 const DROPS = (n, c = '#4fc1c6') => `<g stroke="${c}" stroke-width="3" stroke-linecap="round">${[22, 32, 42].slice(0, n).map(x => `<path d="M${x} 54l-3 7"/>`).join('')}</g>`;
 const FLAKES = '<g fill="#eef2ff">' + [22, 32, 42].map((x, i) => `<circle cx="${x - 2}" cy="${57 + (i % 2) * 3}" r="2.6"/>`).join('') + '</g>';
+const IMG = { clear: 'soleil', partly: 'soleil-nuage', cloudy: 'nuageux', overcast: 'nuageux', fog: 'brouillard', drizzle: 'averses', rain: 'pluie', heavy: 'pluie', snow: 'neige', sleet: 'neige', storm: 'orage', wind: 'vent' };
 function ic(kind, night) {
+  if (!(night && (kind === 'clear' || kind === 'partly')) && IMG[kind]) return `<img class="ic" src="img/${IMG[kind]}.webp" alt="" decoding="async">`;
+  return icSvg(kind, night);
+}
+function icSvg(kind, night) {
   const sky = night ? '<g transform="translate(6 -4) scale(.8)">' + MOON + '</g>' : '<g transform="translate(6 -4) scale(.8)">' + SUN + '</g>';
   const s = {
     clear: night ? '<g transform="translate(-4 2)">' + MOON + '</g>' : SUN,
@@ -104,7 +112,7 @@ function ic(kind, night) {
   }[kind] || CLOUD(0);
   return `<svg class="ic" viewBox="0 0 64 64" aria-hidden="true">${s}</svg>`;
 }
-const DESC = { clear: 'Ciel dégagé', partly: 'Éclaircies', cloudy: 'Nuageux', overcast: 'Couvert', fog: 'Brouillard', drizzle: 'Faibles pluies', rain: 'Pluie', heavy: 'Fortes pluies', snow: 'Neige', sleet: 'Pluie et neige', storm: 'Orages' };
+const DESC = { wind: 'Vent fort', clear: 'Ciel dégagé', partly: 'Éclaircies', cloudy: 'Nuageux', overcast: 'Couvert', fog: 'Brouillard', drizzle: 'Faibles pluies', rain: 'Pluie', heavy: 'Fortes pluies', snow: 'Neige', sleet: 'Pluie et neige', storm: 'Orages' };
 const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${(d ?? 0) + 180}deg)"><path d="M12 3l6 16-6-4-6 4z" fill="currentColor"/></svg>`;
 
 function kindOf(o) {
@@ -115,6 +123,7 @@ function kindOf(o) {
     return o.pr >= 2.5 ? 'heavy' : o.pr >= 0.5 ? 'rain' : 'drizzle';
   }
   if (o.fog >= 0.4) return 'fog';
+  if ((o.wg || 0) >= 60 && o.cloud < 85) return 'wind';
   if (o.cloud < 20) return 'clear';
   if (o.cloud < 55) return 'partly';
   if (o.cloud < 85) return 'cloudy';
@@ -294,7 +303,7 @@ function blend(raw, base, ens) {
     };
     const agg = {
       thunder: Math.max(...dayH.map(o => o.thunder)), pr: dd.pr / 6, prob: Math.max(prob, Math.max(...dayH.map(o => o.prob)) * 0.8),
-      snow: dd.sn / 6, temp: wmean(dayH.map(o => [o.temp, 1])), fog: wmean(dayH.map(o => [o.fog, 1])), cloud: wmean(dayH.map(o => [o.cloud, 1]))
+      wg: dd.wg >= 70 ? dd.wg : 0, snow: dd.sn / 6, temp: wmean(dayH.map(o => [o.temp, 1])), fog: wmean(dayH.map(o => [o.fog, 1])), cloud: wmean(dayH.map(o => [o.cloud, 1]))
     };
     dd.kind = dd.pr >= 1 && prob >= 0.35 ? kindOf({ ...agg, pr: Math.max(agg.pr, 0.2) }) : kindOf({ ...agg, pr: 0 });
     const sdT = eMax ? Math.max(wsd(tw), (eMax[1] - eMax[0]) / 2.56) : wsd(tw);
@@ -364,6 +373,8 @@ function render(pack) {
 
   // Héros
   $('hero-t').textContent = r0(cur.temp) + '°';
+  LS.set(sumKey(place), { t: r0(cur.temp), k: isNight(cur.t, today) && (cur.kind === 'clear' || cur.kind === 'partly') ? cur.kind : cur.kind });
+  renderCities();
   $('hero-ic').innerHTML = ic(cur.kind, isNight(cur.t, today));
   $('hero-desc').textContent = DESC[cur.kind];
   $('hero-ress').textContent = `Ressenti ${r0(cur.feels)}° · Max ${r0(today?.tmax)}° · Min ${r0(today?.tmin)}°`;
@@ -412,7 +423,7 @@ function render(pack) {
       <div class="dn">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Auj.' : JOURS[dt.getDay()]}<small>${dt.getDate()} ${MOIS[dt.getMonth()]}</small></div>
       ${ic(d.kind)}
       <div class="rng"><b class="lo">${r0(d.tmin)}°</b><span class="tr"><i style="left:${(d.tmin - lo) / sp * 100}%;right:${100 - (d.tmax - lo) / sp * 100}%;background:linear-gradient(90deg,${tColor(d.tmin)},${tColor(d.tmax)})"></i></span><b>${r0(d.tmax)}°</b></div>
-      <div class="pp">${d.pr >= 0.5 ? r1(d.pr) + ' mm<br>' + Math.round(d.prob * 100) + ' %' : '&nbsp;'}<br><span class="mute">${confLbl(d.conf)}</span><span class="dot" style="background:${confCol(d.conf)}"></span></div>
+      <div class="pp">${d.pr >= 0.5 ? r1(d.pr) + ' mm<br>' + Math.round(d.prob * 100) + ' %' : '&nbsp;'}<br><span class="cf"><span class="mute">${confLbl(d.conf)}</span><span class="dot" style="background:${confCol(d.conf)}"></span></span></div>
     </button>`;
   }).join('');
 
@@ -488,7 +499,7 @@ function setSky(cur, today) {
   let s;
   if (golden) s = 'golden';
   else if (night) s = ['rain', 'heavy', 'drizzle', 'storm'].includes(k) ? 'nightRain' : ['snow', 'sleet'].includes(k) ? 'nightSnow' : ['clear', 'partly'].includes(k) ? 'nightClear' : 'nightCloudy';
-  else s = { clear: 'dayClear', partly: 'dayPartly', cloudy: 'dayCloudy', overcast: 'dayCloudy', fog: 'dayFog', drizzle: 'dayRain', rain: 'dayRain', heavy: 'dayRain', storm: 'dayStorm', snow: 'daySnow', sleet: 'daySnow' }[k] || 'dayPartly';
+  else s = { wind: 'dayPartly', clear: 'dayClear', partly: 'dayPartly', cloudy: 'dayCloudy', overcast: 'dayCloudy', fog: 'dayFog', drizzle: 'dayRain', rain: 'dayRain', heavy: 'dayRain', storm: 'dayStorm', snow: 'daySnow', sleet: 'daySnow' }[k] || 'dayPartly';
   const c = SKIES[s], r = document.documentElement.style;
   r.setProperty('--s1', c[0]); r.setProperty('--s2', c[1]); r.setProperty('--s3', c[2]);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', c[0]);
@@ -496,7 +507,7 @@ function setSky(cur, today) {
     stars: night && ['clear', 'partly'].includes(k),
     rain: ['drizzle', 'rain', 'heavy', 'storm', 'sleet'].includes(k) ? (k === 'heavy' || k === 'storm' ? 2 : k === 'drizzle' ? 0.5 : 1) : 0,
     snow: ['snow', 'sleet'].includes(k) ? (k === 'snow' ? 1 : 0.5) : 0,
-    clouds: { clear: 0, partly: 2, cloudy: 4, overcast: 6, fog: 6, drizzle: 5, rain: 5, heavy: 6, storm: 6, snow: 5, sleet: 5 }[k] ?? 2,
+    clouds: { wind: 3, clear: 0, partly: 2, cloudy: 4, overcast: 6, fog: 6, drizzle: 5, rain: 5, heavy: 6, storm: 6, snow: 5, sleet: 5 }[k] ?? 2,
     storm: k === 'storm', night
   });
 }
@@ -679,11 +690,14 @@ function initMap() {
     'Sombre': L.layerGroup([L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', { maxZoom: 18, subdomains: 'abcd', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>' }), lab()])
   };
   const inFr = p => p && p.lat > 41.2 && p.lat < 51.2 && p.lon > -5.3 && p.lon < 9.7;
-  let bn = LS.get('mm_base', null); if (!bases[bn]) bn = inFr(place) ? 'Relief IGN' : 'Sombre';
+  let bn = LS.get('mm_base2', null); if (!bases[bn]) bn = (!place || inFr(place)) ? 'Relief IGN' : 'Topo monde';
   bases[bn].addTo(map);
   L.control.layers(bases, null, { position: 'topright', collapsed: true }).addTo(map);
   L.control.zoom({ position: 'topright' }).addTo(map);
-  map.on('baselayerchange', e => LS.set('mm_base', e.name));
+  map.on('baselayerchange', e => LS.set('mm_base2', e.name));
+  // si les tuiles IGN ne répondent pas, on bascule tout seul sur la carte topo mondiale
+  let ignErr = 0;
+  bases['Relief IGN'].eachLayer?.(l => l.on('tileerror', () => { if (++ignErr === 6 && map.hasLayer(bases['Relief IGN'])) { map.removeLayer(bases['Relief IGN']); bases['Topo monde'].addTo(map); } }));
   map.attributionControl.addAttribution('Radar <a href="https://www.rainviewer.com/">RainViewer</a>');
   setMark();
   legend();
@@ -864,17 +878,50 @@ $('m-radar').addEventListener('click', () => map && setMode('radar'));
 $('m-prev').addEventListener('click', () => map && setMode('prev'));
 $('fl-sel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fl = b.dataset.l; $('fl-sel').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); legend(); if (gLayer) gLayer.draw(); });
 
+/* ---------- Villes favorites ---------- */
+function sumKey(p) { return 'mm_sum_' + p.lat.toFixed(2) + '_' + p.lon.toFixed(2); }
+function renderCities() {
+  const box = $('cities');
+  const list = stars.slice();
+  if (place && !list.some(s => same(s, place))) list.unshift({ ...place, temp: true });
+  box.innerHTML = list.map((s, i) => {
+    const sm = LS.get(sumKey(s), null), on = same(s, place);
+    return `<button class="city${on ? ' on' : ''}" data-c="${i}">${sm ? `<img src="img/${esc(IMG[sm.k] || 'soleil-nuage')}.webp" alt="">` : ''}<span>${esc(s.name)}</span>${sm ? `<b>${esc(sm.t)}°</b>` : ''}</button>`;
+  }).join('') + `<button class="city add" id="city-gps" aria-label="Ma position">◎ Ma position</button><button class="city add" id="city-add" aria-label="Ajouter une ville">＋ Ville</button>`;
+  box._list = list;
+  const st = $('btn-star'), isS = place && stars.some(s => same(s, place));
+  st.setAttribute('aria-pressed', !!isS); st.setAttribute('aria-label', isS ? 'Retirer des favoris' : 'Ajouter aux favoris');
+  st.innerHTML = `<svg viewBox="0 0 24 24" fill="${isS ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>`;
+  box.querySelector('.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+}
+$('cities').addEventListener('click', e => {
+  if (e.target.closest('#city-gps')) { gps(); return; }
+  if (e.target.closest('#city-add')) { show('lieux'); setTimeout(() => $('q').focus(), 50); return; }
+  const b = e.target.closest('[data-c]'); if (b) { const p = $('cities')._list[+b.dataset.c]; if (!same(p, place)) setPlace({ name: p.name, sub: p.sub, lat: p.lat, lon: p.lon }, true); }
+});
+$('btn-star').addEventListener('click', () => {
+  if (!place) return;
+  if (stars.some(s => same(s, place))) { stars = stars.filter(s => !same(s, place)); toast('Retirée des favoris'); }
+  else { stars.push({ name: place.name, sub: place.sub, lat: place.lat, lon: place.lon }); toast('Ajoutée aux favoris'); }
+  LS.set('mm_stars', stars); renderCities(); renderFavs();
+});
+
 /* ---------- Lieux ---------- */
-function setPlace(p) {
+function setPlace(p, stay) {
   place = p; LS.set('mm_place', p);
   favs = [p, ...favs.filter(f => Math.abs(f.lat - p.lat) > 0.01 || Math.abs(f.lon - p.lon) > 0.01)].slice(0, 12);
   LS.set('mm_favs', favs); renderFavs();
-  show('prev'); load(false);
+  renderCities(); if (!stay) show('prev'); load(false);
   if (map) { map.setView([p.lat, p.lon], 8); setMark(); G = null; if (mode === 'prev') loadGrid(); }
 }
 function renderFavs() {
+  $('stars-l').innerHTML = stars.length ? stars.map((f, i) => `<div style="display:flex;align-items:center"><button class="fav" data-si="${i}" style="flex:1"><div><b>${esc(f.name)}</b><div class="small mute">${esc(f.sub || '')}</div></div></button><button class="x" data-sx="${i}" aria-label="Retirer ${esc(f.name)} des favoris">✕</button></div>`).join('') : '<div class="mute small">Touchez l’étoile en haut pour ajouter la ville affichée.</div>';
   $('favs').innerHTML = favs.length ? favs.map((f, i) => `<div style="display:flex;align-items:center"><button class="fav" data-i="${i}" style="flex:1"><div><b>${esc(f.name)}</b><div class="small mute">${esc(f.sub || '')}</div></div></button><button class="x" data-x="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></div>`).join('') : '<div class="mute small">Les lieux que vous consultez apparaîtront ici.</div>';
 }
+$('stars-l').addEventListener('click', e => {
+  const x = e.target.closest('[data-sx]'); if (x) { stars.splice(+x.dataset.sx, 1); LS.set('mm_stars', stars); renderFavs(); renderCities(); return; }
+  const b = e.target.closest('[data-si]'); if (b) setPlace(stars[+b.dataset.si]);
+});
 $('favs').addEventListener('click', e => {
   const x = e.target.closest('[data-x]'); if (x) { favs.splice(+x.dataset.x, 1); LS.set('mm_favs', favs); renderFavs(); return; }
   const b = e.target.closest('[data-i]'); if (b) setPlace(favs[+b.dataset.i]);
@@ -891,7 +938,7 @@ $('f-q').addEventListener('submit', async e => {
   } catch (er) { $('res').innerHTML = '<div class="mute small" style="padding:10px">Recherche impossible (connexion ?).</div>'; }
 });
 $('res').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { setPlace(lastRes[+b.dataset.r]); $('q').value = ''; $('res').innerHTML = ''; } });
-$('btn-gps').addEventListener('click', () => {
+function gps() {
   if (!navigator.geolocation) { err('La localisation n’est pas disponible sur cet appareil.'); return; }
   $('lieu-sub').textContent = 'Localisation…';
   navigator.geolocation.getCurrentPosition(async pos => {
@@ -903,16 +950,23 @@ $('btn-gps').addEventListener('click', () => {
     } catch (e) {}
     setPlace({ name, sub, lat, lon, gps: true });
   }, () => { err('Localisation refusée. Autorisez-la dans les réglages, ou cherchez un lieu.'); if (place) $('lieu-sub').textContent = place.sub || ''; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
-});
+}
 $('btn-refresh').addEventListener('click', () => { load(true); if (map && !$('v-radar').classList.contains('hidden')) loadRadar(); });
 $('lieu-btn').addEventListener('click', () => { show('lieux'); setTimeout(() => $('q').focus(), 50); });
 
 /* ---------- Navigation ---------- */
+function fitRadar() {
+  const r = $('v-radar');
+  r.style.top = document.querySelector('header').offsetHeight + 'px';
+  r.style.bottom = document.querySelector('nav').offsetHeight + 'px';
+  if (map) map.invalidateSize();
+}
+addEventListener('resize', () => { if (!$('v-radar').classList.contains('hidden')) fitRadar(); });
 function show(v) {
   ['prev', 'hours', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   FX.pause(v === 'radar');
-  if (v === 'radar') { $('v-radar').style.top = document.querySelector('header').offsetHeight + 'px'; setTimeout(initMap, 30); } else play(false);
+  if (v === 'radar') { fitRadar(); setTimeout(initMap, 30); } else play(false);
   scrollTo(0, 0);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
@@ -929,7 +983,7 @@ const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isInte
 /* ---------- Démarrage ---------- */
 { const q = new URLSearchParams(location.search); const la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }
-renderFavs();
+renderFavs(); renderCities();
 if (place) load(false); else { show('lieux'); $('hero-desc').textContent = 'Choisissez un lieu'; }
 /* Mises à jour automatiques : l'appli installée sur l'écran d'accueil récupère la dernière version à chaque ouverture */
 if ('serviceWorker' in navigator) {

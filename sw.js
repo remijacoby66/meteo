@@ -2,7 +2,7 @@
 // Réseau d'abord (sans cache HTTP) : chaque ouverture récupère la dernière version publiée ;
 // sans réseau, on sert la copie gardée dans le téléphone.
 const C = 'tramontane-app';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo.png'];
+const SHELL = ['./', 'index.html', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo.png', 'img/logo.webp', 'img/soleil.webp', 'img/soleil-nuage.webp', 'img/nuageux.webp', 'img/averses.webp', 'img/pluie.webp', 'img/neige.webp', 'img/orage.webp', 'img/brouillard.webp', 'img/vent.webp'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => {})); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

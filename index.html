@@ -23,9 +23,14 @@
 html{background:var(--s1)}
 html,body{margin:0;color:var(--ink)}
 #sky{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,var(--s1) 0%,var(--s2) 52%,var(--s3) 100%);transition:background 1.2s}
+.ridges{position:absolute;left:0;right:0;bottom:0;width:100%;height:46vh}
+.ridges .r1{fill:color-mix(in srgb,var(--s2) 55%,#0a1230)}
+.ridges .r2{fill:color-mix(in srgb,var(--s1) 70%,#070d24)}
+.ridges .r3{fill:color-mix(in srgb,var(--s1) 50%,#040817)}
+.ridges .snow{fill:rgba(240,245,255,.75)}
 #fx{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
 .card,#hero-band-x{backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25)}
-body{font:16px/1.5 'Red Hat Text',system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body{font:16px/1.5 'Red Hat Text',system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 h1,h2,h3,.disp{font-family:'Red Hat Display',system-ui,sans-serif;margin:0;line-height:1.1}
 h2{font-size:19px;font-weight:800;margin:0 0 12px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -40,31 +45,52 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 </style>
 </head>
 <body>
-<div id="sky"></div><canvas id="fx" aria-hidden="true"></canvas>
+<div id="sky"><svg class="ridges" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><radialGradient id="glow" cx="50%" cy="78%" r="55%"><stop offset="0" stop-color="#f3d27a" stop-opacity=".35"/><stop offset="1" stop-color="#f3d27a" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1200" height="420" fill="url(#glow)"/>
+  <path class="r1" d="M0 250 L120 190 L210 230 L330 140 L420 200 L520 120 L600 175 L700 110 L800 190 L900 150 L1010 210 L1100 170 L1200 220 V420 H0Z"/>
+  <path class="r2" d="M0 300 L150 240 L260 290 L400 220 L520 280 L660 215 L780 275 L900 235 L1040 290 L1200 250 V420 H0Z"/>
+  <path class="r3" d="M0 350 L180 305 L330 345 L500 300 L640 350 L820 310 L980 350 L1200 315 V420 H0Z"/>
+</svg></div><canvas id="fx" aria-hidden="true"></canvas>
 
 <style>
-header{position:sticky;top:0;z-index:500;background:rgba(8,16,40,.38);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:500;background:linear-gradient(180deg,rgba(6,12,32,.62),rgba(8,16,40,.34));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:10px}
 #lieu-btn{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-height:44px}
 #lieu-nom{font-family:'Red Hat Display';font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lieu-sub{font-size:13px;color:var(--mute)}
-.ibtn{width:44px;height:44px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+#lieu-sub{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lieu-btn>div{min-width:0;overflow:hidden}
+.ibtn{width:42px;height:42px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
 .ibtn svg{width:22px;height:22px}
+.hlogo{width:40px;height:40px;flex:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.35))}
+#btn-star[aria-pressed=true]{color:var(--acc)}
+#cities{display:flex;gap:8px;padding-top:10px}
+.city{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:700;white-space:nowrap}
+.city img{width:28px;height:28px}
+.city b{font-family:'Red Hat Display';font-weight:800;color:var(--acc)}
+.city.on{background:linear-gradient(180deg,rgba(243,210,122,.28),rgba(243,210,122,.12));border-color:rgba(243,210,122,.6)}
+.city.add{padding:0 14px;color:var(--mute)}
+header .wrap{gap:8px}
+#lieu-nom{font-size:19px}
 </style>
 <header><div class="wrap">
+  <img src="img/logo.webp" alt="Tramontane" class="hlogo" width="40" height="40">
   <button id="lieu-btn" aria-label="Changer de lieu">
     <div><div id="lieu-nom">Tramontane</div><div id="lieu-sub">Choisissez un lieu</div></div>
   </button>
+  <button class="ibtn" id="btn-star" aria-label="Ajouter aux favoris" aria-pressed="false"></button>
   <button class="ibtn" id="btn-share" aria-label="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
-  <button class="ibtn" id="btn-gps" aria-label="Ma position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <button class="ibtn" id="btn-refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
-</div></header>
+</div>
+<div class="wrap"><div class="scroll" id="cities"></div></div>
+</header>
 
 <!-- ===== PRÉVISIONS ===== -->
 <style>
 #hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:22px 0 6px}
 #hero-t{font-family:'Red Hat Display';font-weight:800;font-size:88px;line-height:.95;letter-spacing:-.03em}
-#hero-ic svg{width:120px;height:120px}
+#hero-ic .ic{width:150px;height:150px;display:block}
+img.ic{object-fit:contain}
 #hero-desc{font-family:'Red Hat Display';font-weight:700;font-size:22px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
@@ -80,7 +106,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .hr{flex:none;width:64px;text-align:center;padding:10px 0;border-radius:16px;background:var(--bg2);border:1px solid var(--line)}
 .hr.now{border-color:var(--acc);background:rgba(243,210,122,.14)}
 .hr .h{font-size:13px;color:var(--mute)}
-.hr svg.ic{width:34px;height:34px;display:block;margin:4px auto}
+.hr .ic{width:34px;height:34px;display:block;margin:4px auto}
 .hr .t{font-family:'Red Hat Display';font-weight:800;font-size:18px}
 .hr .p{font-size:12px;color:var(--cool);min-height:18px}
 .hr .w{font-size:12px;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:2px}
@@ -91,13 +117,14 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .day:hover{background:var(--bg2)}
 .day .dn{font-weight:700}
 .day .dn small{display:block;font-weight:400;color:var(--mute);font-size:12px}
-.day svg.ic{width:38px;height:38px}
+.day .ic{width:38px;height:38px}
 .rng{display:flex;align-items:center;gap:8px;font-size:15px}
 .rng b{width:34px;text-align:right;font-family:'Red Hat Display'}
 .rng .lo{color:var(--mute);font-weight:500}
 .rng .tr{flex:1;height:6px;border-radius:3px;background:var(--bg);position:relative}
 .rng .tr i{position:absolute;top:0;bottom:0;border-radius:3px}
 .day .pp{font-size:12px;color:var(--cool);text-align:right;line-height:1.3}
+.day .pp .cf{white-space:nowrap}
 .day .pp .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:4px}
 #err{background:#4a1a2a;border-color:#8a2a3a}
 #alerts{display:grid;gap:8px;margin:14px 0}
@@ -110,7 +137,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .hero-band{margin:0 -16px;padding:0 16px;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 #hero-t{background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.78));-webkit-background-clip:text;background-clip:text;color:transparent}
 #hero{animation:rise .7s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-#hero-ic svg{filter:drop-shadow(0 8px 24px rgba(0,0,0,.25));animation:float 6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-6px)}}
+#hero-ic .ic{filter:drop-shadow(0 8px 24px rgba(0,0,0,.25));animation:float 6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-6px)}}
 </style>
 <style>
 #rubs{position:sticky;top:var(--hh,66px);z-index:400;background:rgba(8,16,40,.30);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--line)}
@@ -176,7 +203,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .hrow{display:grid;grid-template-columns:46px 40px 58px minmax(0,1fr) 74px;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .hrow:last-child{border-bottom:0}
 .hrow .tm{font-weight:700;font-size:15px}
-.hrow svg.ic{width:36px;height:36px}
+.hrow .ic{width:36px;height:36px}
 .hrow .tt{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1}
 .hrow .tt small{display:block;font:500 11px 'Red Hat Text';color:var(--mute);margin-top:3px}
 .hrow .rain{font-size:13px;color:var(--cool);display:flex;flex-direction:column;gap:3px}
@@ -249,7 +276,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 
 <!-- ===== LIEUX ===== -->
 <style>
-.brand{display:flex;align-items:center;gap:14px;padding:22px 0 4px}.brand img{border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.brand{display:flex;align-items:center;gap:14px;padding:22px 0 4px}.brand img{filter:drop-shadow(0 8px 20px rgba(0,0,0,.4))}
 #v-lieux .search{display:flex;gap:8px}
 #q{flex:1;font:16px 'Red Hat Text';color:var(--ink);background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:14px;padding:0 14px;min-height:48px}
 .res,.fav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 10px;border-radius:14px;min-height:52px}
@@ -257,14 +284,18 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .fav .x{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
 </style>
 <main id="v-lieux" class="wrap hidden">
-  <div class="brand"><img src="logo.png" alt="" width="64" height="64"><div><div class="disp" style="font-size:28px;font-weight:800">Tramontane</div><div class="small mute">La météo qui croise les meilleurs modèles</div></div></div>
+  <div class="brand"><img src="img/logo.webp" alt="" width="72" height="72"><div><div class="disp" style="font-size:28px;font-weight:800">Tramontane</div><div class="small mute">La météo qui croise les meilleurs modèles</div></div></div>
   <div class="card">
     <h2>Chercher un lieu</h2>
     <form class="search" id="f-q"><input id="q" type="search" placeholder="Ville, village, station…" autocomplete="off" enterkeyhint="search"><button class="ibtn" type="submit" aria-label="Chercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></form>
     <div id="res"></div>
   </div>
   <div class="card">
-    <h2>Mes lieux</h2>
+    <h2>Mes villes favorites</h2>
+    <div id="stars-l"></div>
+  </div>
+  <div class="card">
+    <h2>Récemment consultés</h2>
     <div id="favs"></div>
   </div>
 </main>
@@ -286,11 +317,12 @@ tr.mix td{color:var(--acc);font-weight:700}
 
 <!-- ===== NAVIGATION ===== -->
 <style>
-nav{position:fixed;left:0;right:0;bottom:0;z-index:1500;background:rgba(8,16,40,.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:11.5px;font-weight:600;color:var(--mute);min-height:60px}
-nav button svg{width:24px;height:24px}
-nav button[aria-current=page]{color:var(--acc)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1500;background:rgba(8,16,40,.72);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 8px max(10px,env(safe-area-inset-bottom))}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;border-radius:16px;font-size:11.5px;font-weight:700;color:var(--mute);letter-spacing:-.01em;transition:background .2s,color .2s}
+nav button svg{width:27px;height:27px}
+nav button[aria-current=page]{color:var(--acc);background:rgba(243,210,122,.13)}
 nav button[aria-current=page] svg{filter:drop-shadow(0 0 8px rgba(243,210,122,.55))}
+nav button:active{transform:scale(.95)}
 </style>
 <nav>
   <button data-v="prev" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M2 9H1M4 4l1 1M17 9h-1M14 4l-1 1M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3 3 0 0 0 8 20z"/></svg>Aujourd'hui</button>
@@ -302,6 +334,6 @@ nav button[aria-current=page] svg{filter:drop-shadow(0 0 8px rgba(243,210,122,.5
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=2.2"></script>
+<script src="app.js?v=3.0"></script>
 </body>
 </html>
