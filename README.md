@@ -13,3 +13,7 @@ AROME HD et ARPEGE (Météo-France), ECMWF IFS, ICON (DWD), UKMO (Met Office) et
 - Partage d'un lieu par lien, fonctionne hors ligne, s'installe sur l'écran d'accueil
 
 Données : Open-Meteo.com (CC BY 4.0), RainViewer, IGN Géoplateforme, OpenTopoMap, CARTO / OpenStreetMap.
+
+## Publier une nouvelle version
+Changer le numéro au même endroit dans `app.js` (`VERSION`), `version.json` et `index.html` (`app.js?v=`).
+L'appli installée sur l'écran d'accueil se met à jour toute seule à la prochaine ouverture.

@@ -249,6 +249,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 
 <!-- ===== LIEUX ===== -->
 <style>
+.brand{display:flex;align-items:center;gap:14px;padding:22px 0 4px}.brand img{border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 #v-lieux .search{display:flex;gap:8px}
 #q{flex:1;font:16px 'Red Hat Text';color:var(--ink);background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:14px;padding:0 14px;min-height:48px}
 .res,.fav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 10px;border-radius:14px;min-height:52px}
@@ -256,6 +257,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .fav .x{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
 </style>
 <main id="v-lieux" class="wrap hidden">
+  <div class="brand"><img src="logo.png" alt="" width="64" height="64"><div><div class="disp" style="font-size:28px;font-weight:800">Tramontane</div><div class="small mute">La météo qui croise les meilleurs modèles</div></div></div>
   <div class="card">
     <h2>Chercher un lieu</h2>
     <form class="search" id="f-q"><input id="q" type="search" placeholder="Ville, village, station…" autocomplete="off" enterkeyhint="search"><button class="ibtn" type="submit" aria-label="Chercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></form>
@@ -300,6 +302,6 @@ nav button[aria-current=page] svg{filter:drop-shadow(0 0 8px rgba(243,210,122,.5
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2.2"></script>
 </body>
 </html>

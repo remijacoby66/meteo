@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '2.1';
+const VERSION = '2.2';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -931,5 +931,18 @@ const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isInte
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }
 renderFavs();
 if (place) load(false); else { show('lieux'); $('hero-desc').textContent = 'Choisissez un lieu'; }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* Mises à jour automatiques : l'appli installée sur l'écran d'accueil récupère la dernière version à chaque ouverture */
+if ('serviceWorker' in navigator) {
+  const hadCtl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; LS.set('mm_updated', VERSION); location.reload(); } });
+}
+// Vérifie aussi la version publiée (utile sur iPhone) et recharge si elle a changé
+fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
+  if (j && j.v && j.v !== VERSION && sessionStorage.getItem('mm_rl') !== j.v) { sessionStorage.setItem('mm_rl', j.v); location.reload(); }
+}).catch(() => {});
+if (LS.get('mm_updated', null) === VERSION) { LS.set('mm_updated', null); setTimeout(() => toast('Tramontane mise à jour (v' + VERSION + ')'), 800); }
 }
