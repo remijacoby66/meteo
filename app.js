@@ -1,7 +1,7 @@
-/* Météo Mix — prévisions croisées multi-modèles + radar
+/* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '1.1';
+const VERSION = '1.2';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -400,8 +400,8 @@ function shareUrl() {
   return u.toString();
 }
 $('btn-share').addEventListener('click', async () => {
-  const url = shareUrl(), txt = D && place ? `Météo à ${place.name} : ${r0(D.H[0]?.temp)}°, ${DESC[D.H[0]?.kind] || ''}. Ouvre Météo Mix :` : 'Météo Mix, la météo qui croise les meilleurs modèles :';
-  try { if (navigator.share) { await navigator.share({ title: 'Météo Mix', text: txt, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const url = shareUrl(), txt = D && place ? `Météo à ${place.name} : ${r0(D.H[0]?.temp)}°, ${DESC[D.H[0]?.kind] || ''}. Ouvre Tramontane :` : 'Tramontane, la météo qui croise les meilleurs modèles :';
+  try { if (navigator.share) { await navigator.share({ title: 'Tramontane', text: txt, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (e) { toast(url); }
 });
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2600); }
@@ -707,7 +707,7 @@ $('lieu-btn').addEventListener('click', () => { show('lieux'); setTimeout(() => 
 
 /* ---------- Navigation ---------- */
 function show(v) {
-  ['prev', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
+  ['prev', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (v === 'radar') { $('v-radar').style.top = document.querySelector('header').offsetHeight + 'px'; setTimeout(initMap, 30); } else play(false);
   scrollTo(0, 0);
@@ -715,6 +715,14 @@ function show(v) {
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - D.at > 15 * 60e3) load(false); });
 
+/* ---------- Rubriques ---------- */
+const hdr = document.querySelector('header');
+const setHH = () => document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
+new ResizeObserver(setHH).observe(hdr);
+const rubs = [...document.querySelectorAll('#rubs a')];
+rubs.forEach(a => a.addEventListener('click', e => { e.preventDefault(); const el = document.querySelector(a.getAttribute('href')); if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - hdr.offsetHeight - 60, behavior: 'smooth' }); }));
+const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) rubs.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.dataset.rub)); }); }, { rootMargin: '-35% 0px -60% 0px' });
+[['r-now', 'r-now'], ['r-pluie', 'nc-card'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
 /* ---------- Démarrage ---------- */
 { const q = new URLSearchParams(location.search); const la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }

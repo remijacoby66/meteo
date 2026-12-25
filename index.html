@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Météo Mix</title>
+<title>Tramontane</title>
 <meta name="description" content="Prévisions météo qui croisent les meilleurs modèles (AROME, ARPEGE, ECMWF, ICON, UKMO, GFS), avec indice de confiance et radar de pluie et de neige.">
 <meta name="theme-color" content="#0b1433">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Météo Mix">
+<meta name="apple-mobile-web-app-title" content="Tramontane">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
@@ -48,7 +48,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 </style>
 <header><div class="wrap">
   <button id="lieu-btn" aria-label="Changer de lieu">
-    <div><div id="lieu-nom">Météo Mix</div><div id="lieu-sub">Choisissez un lieu</div></div>
+    <div><div id="lieu-nom">Tramontane</div><div id="lieu-sub">Choisissez un lieu</div></div>
   </button>
   <button class="ibtn" id="btn-share" aria-label="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
   <button class="ibtn" id="btn-gps" aria-label="Ma position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -103,9 +103,23 @@ header .wrap{display:flex;align-items:center;gap:10px}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--acc);color:#0b1433;font-weight:700;padding:10px 16px;border-radius:999px;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hero-band{background:linear-gradient(180deg,#1b2a6b 0%,var(--bg) 100%);margin:0 -16px;padding:0 16px}
 </style>
+<style>
+#rubs{position:sticky;top:var(--hh,66px);z-index:400;background:var(--bg);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--line)}
+#rubs .scroll{display:flex;gap:8px}
+#rubs a{flex:none;padding:0 14px;min-height:38px;display:inline-flex;align-items:center;border-radius:999px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700}
+#rubs a.on{background:var(--acc);color:#0b1433;border-color:var(--acc)}
+.sec{scroll-margin-top:130px}
+.h2i{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.h2i h2{margin:0}
+.h2i svg{width:22px;height:22px;color:var(--acc);flex:none}
+.page-h{padding:22px 0 4px}.page-h h1{font-size:34px;font-weight:800}
+</style>
 <main id="v-prev" class="wrap">
+  <div id="rubs"><div class="scroll">
+    <a href="#r-now" class="on">Maintenant</a><a href="#r-pluie">Pluie</a><a href="#r-48">48 heures</a><a href="#r-courbe">Courbes</a><a href="#r-det">Détails</a>
+  </div></div>
   <div id="err" class="card hidden"></div>
-  <div class="hero-band"><section id="hero" aria-live="polite">
+  <div class="hero-band sec" id="r-now"><section id="hero" aria-live="polite">
     <div>
       <div id="hero-t">--°</div>
       <div id="hero-desc">Chargement…</div>
@@ -121,31 +135,36 @@ header .wrap{display:flex;align-items:center;gap:10px}
     <div class="conf"><div><h2 style="margin:0">Confiance</h2><div class="small mute" id="conf-txt">Accord entre les modèles</div></div><div class="conf-bar"><i id="conf-i" style="width:0"></i></div><b id="conf-v" class="disp" style="font-size:22px">–</b></div>
   </div>
 
-  <div class="card" id="nc-card">
-    <h2 id="nc-title">Pluie dans l'heure</h2>
+  <div class="card sec" id="nc-card"><span id="r-pluie" class="sec"></span>
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><h2 id="nc-title">Pluie dans l'heure</h2></div>
     <div class="small mute" id="nc-txt"></div>
     <div id="nowcast-bars"></div>
     <div class="nc-axis" id="nc-axis"></div>
   </div>
 
-  <div class="card">
-    <h2>Prochaines 48 heures</h2>
+  <div class="card sec" id="r-48">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Prochaines 48 heures</h2></div>
     <div class="scroll"><div class="hours" id="hours"></div></div>
   </div>
 
-  <div class="card">
-    <h2>Température et pluie, modèle par modèle</h2>
+  <div class="card sec" id="r-courbe">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 4 8-9"/></svg><h2>Température et pluie</h2></div>
     <div class="small mute" style="margin-bottom:6px">Trait jaune : le mélange. Zone bleutée : l'écart entre les modèles. Barres : pluie prévue.</div>
     <svg id="chart" role="img" aria-label="Courbe de température sur 48 heures"></svg>
   </div>
 
-  <div class="card">
-    <h2>Les détails</h2>
+  <div class="card sec" id="r-det">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l6-10 4 6 2-3 4 7z"/><circle cx="17" cy="6" r="2"/></svg><h2>Les détails</h2></div>
     <div id="tiles"></div>
   </div>
 
+</main>
+
+<!-- ===== 10 JOURS ===== -->
+<main id="v-days" class="wrap hidden">
+  <div class="page-h"><h1>10 jours</h1><div class="mute small" id="days-sub">Mélange des meilleurs modèles</div></div>
   <div class="card">
-    <h2>10 jours</h2>
+    <h2>Jour par jour</h2>
     <div class="days" id="days"></div>
     <div class="small mute" style="margin-top:8px">Touchez un jour pour comparer les modèles.</div>
   </div>
@@ -238,8 +257,9 @@ nav button svg{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--acc)}
 </style>
 <nav>
-  <button data-v="prev" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M2 9H1M4 4l1 1M17 9h-1M14 4l-1 1M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3 3 0 0 0 8 20z"/></svg>Prévisions</button>
-  <button data-v="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Radar</button>
+  <button data-v="prev" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M2 9H1M4 4l1 1M17 9h-1M14 4l-1 1M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3 3 0 0 0 8 20z"/></svg>Aujourd'hui</button>
+  <button data-v="days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>10 jours</button>
+  <button data-v="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Carte</button>
   <button data-v="lieux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Lieux</button>
 </nav>
 

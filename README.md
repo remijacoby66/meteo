@@ -1,4 +1,4 @@
-# Météo Mix
+# Tramontane
 
 Appli météo qui croise les meilleurs modèles de prévision :
 AROME HD et ARPEGE (Météo-France), ECMWF IFS, ICON (DWD), UKMO (Met Office) et GFS (NOAA).
