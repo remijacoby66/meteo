@@ -65,7 +65,7 @@ header .wrap{display:flex;align-items:center;gap:10px}
 .hlogo{width:40px;height:40px;flex:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.35))}
 #btn-star[aria-pressed=true]{color:var(--acc)}
 #cities{display:flex;gap:8px;padding-top:10px}
-.city{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:700;white-space:nowrap}
+.city{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:700;white-space:nowrap}
 .city img{width:28px;height:28px}
 .city b{font-family:'Red Hat Display';font-weight:800;color:var(--acc)}
 .city.on{background:linear-gradient(180deg,rgba(243,210,122,.28),rgba(243,210,122,.12));border-color:rgba(243,210,122,.6)}
@@ -133,6 +133,7 @@ img.ic{object-fit:contain}
 #tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tile{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
 .tile .v{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1.15}
+#toast button{color:inherit}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--acc);color:#0b1433;font-weight:700;padding:10px 16px;border-radius:999px;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hero-band{margin:0 -16px;padding:0 16px;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 #hero-t{background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.78));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -292,6 +293,7 @@ img.ic{object-fit:contain}
   </div>
   <div class="card">
     <h2>Mes villes favorites</h2>
+    <div class="small mute" style="margin:-6px 0 8px">Elles s’affichent dans la barre du haut. Appui long sur une ville de la barre pour la retirer.</div>
     <div id="stars-l"></div>
   </div>
   <div class="card">
@@ -334,6 +336,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=3.0"></script>
+<script src="app.js?v=3.1"></script>
 </body>
 </html>

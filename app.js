@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.0';
+const VERSION = '3.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -886,7 +886,7 @@ function renderCities() {
   if (place && !list.some(s => same(s, place))) list.unshift({ ...place, temp: true });
   box.innerHTML = list.map((s, i) => {
     const sm = LS.get(sumKey(s), null), on = same(s, place);
-    return `<button class="city${on ? ' on' : ''}" data-c="${i}">${sm ? `<img src="img/${esc(IMG[sm.k] || 'soleil-nuage')}.webp" alt="">` : ''}<span>${esc(s.name)}</span>${sm ? `<b>${esc(sm.t)}°</b>` : ''}</button>`;
+    return `<button class="city${on ? ' on' : ''}" data-c="${i}">${sm ? `<img src="img/${esc(IMG[sm.k] || 'soleil-nuage')}.webp" alt="">` : ''}<span>${s.gps ? '◎ ' : ''}${esc(s.name)}</span>${sm ? `<b>${esc(sm.t)}°</b>` : ''}</button>`;
   }).join('') + `<button class="city add" id="city-gps" aria-label="Ma position">◎ Ma position</button><button class="city add" id="city-add" aria-label="Ajouter une ville">＋ Ville</button>`;
   box._list = list;
   const st = $('btn-star'), isS = place && stars.some(s => same(s, place));
@@ -894,7 +894,19 @@ function renderCities() {
   st.innerHTML = `<svg viewBox="0 0 24 24" fill="${isS ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>`;
   box.querySelector('.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
 }
+let lpT = null, lpDone = false;
+$('cities').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return; lpDone = false;
+  lpT = setTimeout(() => { const p = $('cities')._list[+b.dataset.c]; if (stars.some(s => same(s, p))) { lpDone = true; askRemove(p); } }, 650);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('cities').addEventListener(ev, () => clearTimeout(lpT)));
+function askRemove(p) {
+  const t = $('toast'); t.innerHTML = `Retirer ${esc(p.name)} ? <button id="rm-ok" style="margin-left:8px;text-decoration:underline;font-weight:800">Oui</button>`;
+  t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 4000);
+  $('rm-ok').onclick = () => { stars = stars.filter(s => !same(s, p)); LS.set('mm_stars', stars); renderCities(); renderFavs(); t.classList.add('hidden'); };
+}
 $('cities').addEventListener('click', e => {
+  if (lpDone) { lpDone = false; return; }
   if (e.target.closest('#city-gps')) { gps(); return; }
   if (e.target.closest('#city-add')) { show('lieux'); setTimeout(() => $('q').focus(), 50); return; }
   const b = e.target.closest('[data-c]'); if (b) { const p = $('cities')._list[+b.dataset.c]; if (!same(p, place)) setPlace({ name: p.name, sub: p.sub, lat: p.lat, lon: p.lon }, true); }
@@ -907,8 +919,14 @@ $('btn-star').addEventListener('click', () => {
 });
 
 /* ---------- Lieux ---------- */
-function setPlace(p, stay) {
+function addStar(p) {
+  if (!p || stars.some(s => same(s, p))) return false;
+  stars.push({ name: p.name, sub: p.sub, lat: p.lat, lon: p.lon, gps: !!p.gps });
+  LS.set('mm_stars', stars); return true;
+}
+function setPlace(p, stay, star) {
   place = p; LS.set('mm_place', p);
+  if (star && addStar(p)) toast(p.name + ' ajoutée à vos villes');
   favs = [p, ...favs.filter(f => Math.abs(f.lat - p.lat) > 0.01 || Math.abs(f.lon - p.lon) > 0.01)].slice(0, 12);
   LS.set('mm_favs', favs); renderFavs();
   renderCities(); if (!stay) show('prev'); load(false);
@@ -937,18 +955,19 @@ $('f-q').addEventListener('submit', async e => {
     $('res').innerHTML = lastRes.length ? lastRes.map((r, i) => `<button class="res" data-r="${i}"><div><b>${esc(r.name)}</b><div class="small mute">${esc(r.sub)}</div></div></button>`).join('') : '<div class="mute small" style="padding:10px">Aucun lieu trouvé.</div>';
   } catch (er) { $('res').innerHTML = '<div class="mute small" style="padding:10px">Recherche impossible (connexion ?).</div>'; }
 });
-$('res').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { setPlace(lastRes[+b.dataset.r]); $('q').value = ''; $('res').innerHTML = ''; } });
+$('res').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { setPlace(lastRes[+b.dataset.r], false, true); $('q').value = ''; $('res').innerHTML = ''; } });
 function gps() {
   if (!navigator.geolocation) { err('La localisation n’est pas disponible sur cet appareil.'); return; }
-  $('lieu-sub').textContent = 'Localisation…';
+  $('lieu-sub').textContent = 'Localisation…'; toast('Localisation en cours…');
   navigator.geolocation.getCurrentPosition(async pos => {
     const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
     let name = 'Ma position', sub = `${lat}, ${lon}`;
     try {
       const j = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=fr`);
-      name = j.locality || j.city || name; sub = [j.principalSubdivision, j.countryName].filter(Boolean).join(', ');
+      name = j.locality || j.city || name; sub = ['Position GPS', j.principalSubdivision].filter(Boolean).join(' · ');
     } catch (e) {}
-    setPlace({ name, sub, lat, lon, gps: true });
+    setPlace({ name, sub, lat, lon, gps: true }, true, true);
+    $('lieu-sub').textContent = sub;
   }, () => { err('Localisation refusée. Autorisez-la dans les réglages, ou cherchez un lieu.'); if (place) $('lieu-sub').textContent = place.sub || ''; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
 }
 $('btn-refresh').addEventListener('click', () => { load(true); if (map && !$('v-radar').classList.contains('hidden')) loadRadar(); });
@@ -984,7 +1003,7 @@ const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isInte
 { const q = new URLSearchParams(location.search); const la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }
 renderFavs(); renderCities();
-if (place) load(false); else { show('lieux'); $('hero-desc').textContent = 'Choisissez un lieu'; }
+if (place) load(false); else { show('lieux'); $('hero-desc').textContent = 'Choisissez un lieu'; if (navigator.geolocation) gps(); }
 /* Mises à jour automatiques : l'appli installée sur l'écran d'accueil récupère la dernière version à chaque ouverture */
 if ('serviceWorker' in navigator) {
   const hadCtl = !!navigator.serviceWorker.controller;
