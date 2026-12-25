@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.7';
+const VERSION = '3.8';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -438,15 +438,15 @@ function render(pack) {
   $('days').innerHTML = D.days.map((d, k) => {
     const dt = dateOf(d.d), wet = d.pr >= 0.3 || d.sn >= 0.3;
     return `<button class="dc${d.d === selDay ? ' on' : ''}" data-d="${esc(d.d)}" aria-pressed="${d.d === selDay}">
-      <div class="dc-n">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Aujourd’hui' : JOURS_L[dt.getDay()]}</div>
+      <div class="dc-n">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Auj.' : JOURS_L[dt.getDay()]}</div>
       <div class="dc-d">${dt.getDate()} ${MOIS[dt.getMonth()]}</div>
       ${ic(d.kind)}
       <div class="dc-t"><b style="color:${tColor(d.tmax)}">${r0(d.tmax)}°</b><span>${r0(d.tmin)}°</span></div>
       <div class="dc-r"><i style="left:${(d.tmin - lo) / sp * 100}%;right:${100 - (d.tmax - lo) / sp * 100}%;background:linear-gradient(90deg,${tColor(d.tmin)},${tColor(d.tmax)})"></i></div>
       <div class="dc-p">${wet ? mmBadge(d.pr, d.sn) : '<span class="mm dry">Sec</span>'}</div>
-      <div class="dc-s">${wet ? Math.round(d.prob * 100) + ' % de risque' : '&nbsp;'}</div>
-      <div class="dc-w">${ARROW(D.H.find(o => o.t.startsWith(d.d) && o.t.slice(11, 13) === '14')?.wd ?? 0)} raf. ${r0(d.wg)} km/h</div>
-      <div class="dc-c"><span class="dot" style="background:${confCol(d.conf)}"></span>Confiance ${confLbl(d.conf).toLowerCase()}</div>
+      <div class="dc-s">${wet ? Math.round(d.prob * 100) + ' %' : '&nbsp;'}</div>
+      <div class="dc-w">${ARROW(D.H.find(o => o.t.startsWith(d.d) && o.t.slice(11, 13) === '14')?.wd ?? 0)} ${r0(d.wg)} km/h</div>
+      <div class="dc-c"><span class="dot" style="background:${confCol(d.conf)}"></span>${confLbl(d.conf)}</div>
     </button>`;
   }).join('');
   $('day-det').innerHTML = dayHTML(selDay);
