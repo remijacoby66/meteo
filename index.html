@@ -311,6 +311,12 @@ body.hdr-hide .hgrp{top:0}
 .dc-n{font-family:'Red Hat Display';font-weight:800;font-size:15px;text-transform:capitalize}
 .dc-d{font-size:10.5px;color:var(--mute);margin-top:-3px}
 .dc .ic{width:42px;height:42px}
+.wtag{display:inline-block;font-weight:800;font-size:11px;line-height:1.2;padding:3px 7px;border-radius:999px;color:var(--wc);background:color-mix(in srgb,var(--wc) 16%,transparent);border:1px solid color-mix(in srgb,var(--wc) 55%,transparent);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.wtag.big{font-size:14px;padding:4px 11px}
+.dc .wtag{margin:-2px 0 2px;white-space:normal;text-align:center;font-size:10.5px;padding:2px 6px;line-height:1.15}
+.pe .wtag{font-size:10.5px;padding:2px 6px}
+.hsum .wtag{margin-right:4px}
+.dd-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dd-h .ic{width:56px;height:56px}.dd-h .wtag{margin-top:4px}
 .dc-t{display:flex;flex-direction:column;align-items:center;line-height:1}.dc-t b{font-family:'Red Hat Display';font-size:21px;font-weight:800}.dc-t span{font-size:13px;color:var(--mute);font-weight:700;margin-top:2px}
 .dc-r{position:relative;width:80%;height:4px;border-radius:2px;background:rgba(255,255,255,.12);margin:2px 0}.dc-r i{position:absolute;top:0;bottom:0;border-radius:2px}
 .dc-p{min-height:20px;display:flex;flex-direction:column;align-items:center;gap:2px}.dc-p .mm{font-size:10.5px;padding:1px 5px;gap:2px}.dc-p .mm svg{width:8px;height:8px}.dc-p .mm+.mm{margin:0}
@@ -447,6 +453,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=4.3"></script>
+<script src="app.js?v=4.4"></script>
 </body>
 </html>

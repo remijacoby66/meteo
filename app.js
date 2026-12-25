@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.3';
+const VERSION = '4.4';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -83,6 +83,27 @@ const tColor = t => {
 
 function wmean(list) { let s = 0, w = 0; for (const [v, k] of list) { s += v * k; w += k; } return w ? s / w : null; }
 function wsd(list) { const m = wmean(list); if (m == null || list.length < 2) return 0; let s = 0, w = 0; for (const [v, k] of list) { s += k * (v - m) ** 2; w += k; } return Math.sqrt(s / w); }
+
+/* ---------- Le temps qu'il va faire, en un mot ---------- */
+const WCOL = { sun: '#ffd34d', few: '#ffe48a', veil: '#d9e3ff', cloud: '#b8c6e6', grey: '#9aa8c4', fog: '#c9d1dc', rain: '#5fe3ff', heavy: '#3fa9ff', snow: '#ffffff', storm: '#ff7a7a', wind: '#ffb347' };
+function weatherWord(kind, cloud) {
+  switch (kind) {
+    case 'clear': return ['Ensoleillé', 'sun'];
+    case 'partly': return cloud < 35 ? ['Peu nuageux', 'few'] : ['Voilé', 'veil'];
+    case 'cloudy': return ['Nuageux', 'cloud'];
+    case 'overcast': return ['Couvert', 'grey'];
+    case 'fog': return ['Brouillard', 'fog'];
+    case 'drizzle': return ['Averses', 'rain'];
+    case 'rain': return ['Pluie', 'rain'];
+    case 'heavy': return ['Forte pluie', 'heavy'];
+    case 'snow': return ['Neige', 'snow'];
+    case 'sleet': return ['Pluie et neige', 'snow'];
+    case 'storm': return ['Orageux', 'storm'];
+    case 'wind': return ['Venteux', 'wind'];
+  }
+  return ['Variable', 'cloud'];
+}
+const wTag = (kind, cloud, big) => { const [w, c] = weatherWord(kind, cloud); return `<span class="wtag${big ? ' big' : ''}" style="--wc:${WCOL[c]}">${w}</span>`; };
 
 /* ---------- Pastilles pluie / neige ---------- */
 const DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" fill="currentColor"/></svg>';
@@ -315,6 +336,7 @@ function blend(raw, base, ens) {
       thunder: Math.max(...dayH.map(o => o.thunder)), pr: dd.pr / 6, prob: Math.max(prob, Math.max(...dayH.map(o => o.prob)) * 0.8),
       wg: dd.wg >= 70 ? dd.wg : 0, snow: dd.sn / 6, temp: wmean(dayH.map(o => [o.temp, 1])), fog: wmean(dayH.map(o => [o.fog, 1])), cloud: wmean(dayH.map(o => [o.cloud, 1]))
     };
+    dd.cloud = agg.cloud;
     dd.kind = dd.pr >= 1 && prob >= 0.35 ? kindOf({ ...agg, pr: Math.max(agg.pr, 0.2) }) : kindOf({ ...agg, pr: 0 });
     const sdT = eMax ? Math.max(wsd(tw), (eMax[1] - eMax[0]) / 2.56) : wsd(tw);
     dd.conf = confidence(sdT, prob, dd.pr, wsd(gw), dd.n);
@@ -391,7 +413,7 @@ function render(pack) {
   LS.set(sumKey(place), { t: r0(cur.temp), k: isNight(cur.t, today) && (cur.kind === 'clear' || cur.kind === 'partly') ? cur.kind : cur.kind });
   renderCities();
   $('hero-ic').innerHTML = ic(cur.kind, isNight(cur.t, today));
-  $('hero-desc').textContent = DESC[cur.kind];
+  { const nt = isNight(cur.t, today); let w = weatherWord(cur.kind, cur.cloud); if (nt && cur.kind === 'clear') w = ['Ciel clair', 'sun']; $('hero-desc').innerHTML = `<span style="color:${WCOL[w[1]]}">${w[0]}</span>`; }
   $('hero-ress').textContent = `Ressenti ${r0(cur.feels)}° · Max ${r0(today?.tmax)}° · Min ${r0(today?.tmin)}°`;
   const next24 = H.slice(i0, i0 + 24);
   const pr24 = next24.reduce((s, o) => s + o.pr, 0);
@@ -442,6 +464,7 @@ function render(pack) {
       <div class="dc-n">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Auj.' : JOURS[dt.getDay()].replace('.', '')}</div>
       <div class="dc-d">${dt.getDate()} ${MOIS[dt.getMonth()]}</div>
       ${ic(d.kind)}
+      ${wTag(d.kind, d.cloud)}
       <div class="dc-t"><b style="color:${tColor(d.tmax)}">${r0(d.tmax)}°</b><span>${r0(d.tmin)}°</span></div>
       <div class="dc-r"><i style="left:${(d.tmin - lo) / sp * 100}%;right:${100 - (d.tmax - lo) / sp * 100}%;background:linear-gradient(90deg,${tColor(d.tmin)},${tColor(d.tmax)})"></i></div>
       <div class="dc-p">${wet ? mmBadge(d.pr, d.sn) : '<span class="mm dry">Sec</span>'}</div>
@@ -514,7 +537,7 @@ function renderBrief(i0, today, dayOf) {
   if (nx.some(o => o.thunder >= 0.3)) { const s = nx.find(o => o.thunder >= 0.3); out.push(['orage', `<b class="st">Risque d’orage</b> vers ${hr(s)}.`]); }
   if (nx.some(o => o.fog >= 0.4)) out.push(['brouillard', '<b>Brouillard</b> possible par moments.']);
   const tm = D.days.find(d => d.d > nx[0].t.slice(0, 10));
-  if (tm) out.push([IMG[tm.kind] || 'soleil-nuage', `<b>Demain</b> : ${DESC[tm.kind].toLowerCase()}, ${tc(tm.tmin)} à ${tc(tm.tmax)}${tm.pr >= 0.5 ? ', ' + (tm.sn >= 0.5 ? '<b class="sn">' + r1(tm.sn) + ' cm de neige</b>' : '<b class="rn">' + r1(tm.pr) + ' mm de pluie</b>') : ', <b class="ok">sec</b>'}.`]);
+  if (tm) out.push([IMG[tm.kind] || 'soleil-nuage', `<b>Demain</b> : <b style="color:${WCOL[weatherWord(tm.kind, tm.cloud)[1]]}">${weatherWord(tm.kind, tm.cloud)[0].toLowerCase()}</b>, ${tc(tm.tmin)} à ${tc(tm.tmax)}${tm.pr >= 0.5 ? ', ' + (tm.sn >= 0.5 ? '<b class="sn">' + r1(tm.sn) + ' cm de neige</b>' : '<b class="rn">' + r1(tm.pr) + ' mm de pluie</b>') : ', <b class="ok">sec</b>'}.`]);
   $('brief').innerHTML = out.map(([im, txt]) => `<li><img src="img/${im}.webp" alt="">${'<span>' + txt + '</span>'}</li>`).join('');
 }
 
@@ -530,7 +553,9 @@ function renderPeriods(which, i0, dayOf) {
     const past = hs.at(-1).t < nowT, tt = hs.map(o => o.temp), pr = hs.reduce((s, o) => s + o.pr, 0), sn = hs.reduce((s, o) => s + o.snow, 0);
     const agg = { pr: pr / hs.length, prob: Math.max(...hs.map(o => o.prob)), snow: sn / hs.length, temp: wmean(hs.map(o => [o.temp, 1])), thunder: Math.max(...hs.map(o => o.thunder)), fog: wmean(hs.map(o => [o.fog, 1])), cloud: wmean(hs.map(o => [o.cloud, 1])), wg: Math.max(...hs.map(o => o.wg || 0)) };
     const k = kindOf(agg), mid = hs[Math.floor(hs.length / 2)];
-    return `<div class="pe${past ? ' past' : ''}"><div class="pe-n">${nm}</div>${ic(k, nm === 'Nuit' || (nm === 'Soirée' && isNight(mid.t, dayOf(mid.t))))}
+    const nightP = nm === 'Nuit' || (nm === 'Soirée' && isNight(mid.t, dayOf(mid.t)));
+    let w = weatherWord(k, agg.cloud); if (nightP && (k === 'clear')) w = ['Ciel clair', 'sun']; if (nightP && k === 'partly') w = ['Voilé', 'veil'];
+    return `<div class="pe${past ? ' past' : ''}"><div class="pe-n">${nm}</div>${ic(k, nightP)}<span class="wtag" style="--wc:${WCOL[w[1]]}">${w[0]}</span>
       <div class="pe-t" style="color:${tColor(Math.max(...tt))}">${r0(Math.max(...tt))}°<small>min ${r0(Math.min(...tt))}°</small></div>
       ${pr >= 0.2 || sn >= 0.3 ? mmBadge(pr, sn) : '<span class="mm dry">Sec</span>'}
       <div class="pe-w">${ARROW(mid.wd)}${r0(Math.max(...hs.map(o => o.wg || 0)))} km/h</div></div>`;
@@ -564,7 +589,7 @@ function renderHours(i0, dayOf) {
   for (const [d, list] of groups) {
     const dt = dateOf(d), dd = D.days.find(x => x.d === d), tot = dd ? mmBadge(dd.pr, dd.sn, true) : '';
     html += `<section class="hday"><div class="hgrp"><span>${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</span>${dd ? `<em${tot ? '' : ' class="dryd"'}>${tot ? 'Total ' + tot : 'Journée sèche'}</em>` : ''}</div>
-      ${dd ? `<div class="hsum">${ic(dd.kind)}<b style="color:${tColor(dd.tmax)}">${r0(dd.tmax)}°</b><span class="mute">/ ${r0(dd.tmin)}°</span><span class="mute">· rafales ${r0(dd.wg)} km/h</span></div>` : ''}
+      ${dd ? `<div class="hsum">${ic(dd.kind)}${wTag(dd.kind, dd.cloud, true)}<b style="color:${tColor(dd.tmax)}">${r0(dd.tmax)}°</b><span class="mute">/ ${r0(dd.tmin)}°</span><span class="mute">· rafales ${r0(dd.wg)} km/h</span></div>` : ''}
       <div class="band scroll"><div class="hcs">${list.map(([o, now]) => hourCard(o, now, isNight(o.t, dayOf(o.t)))).join('')}</div></div></section>`;
   }
   $('hlist').innerHTML = html;
@@ -743,10 +768,9 @@ function dayHTML(d) {
   const dt = dateOf(d);
   const rows = MODELS.filter(m => dd.per[m.id]).map(m => { const p = dd.per[m.id]; return `<tr><td class="name">${esc(m.nom)}<small>${esc(m.org)}</small></td><td>${r0(p.tmin)}°</td><td>${r0(p.tmax)}°</td><td>${r1(p.pr)}${p.sn >= 0.5 ? '<br><small class="mute">' + r1(p.sn) + ' cm neige</small>' : ''}</td><td>${r0(p.wg)}</td></tr>`; }).join('');
   return `
-    <h2>${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</h2>
+    <div class="dd-h">${ic(dd.kind)}<div><h2 style="margin:0">${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</h2>${wTag(dd.kind, dd.cloud, true)}</div></div>
     <div class="chips" style="margin:0 0 12px">
       ${(dd.pr >= 0.1 || dd.sn >= 0.3) ? `<span class="chip tot">Total ${mmBadge(dd.pr, dd.sn, true)}</span>` : '<span class="chip tot">Journée sèche</span>'}
-      <span class="chip">${esc(DESC[dd.kind])}</span>
       <span class="chip">Confiance ${confLbl(dd.conf)} (${dd.conf}/100)</span>
       <span class="chip">Risque de pluie (≥ 1 mm) : ${Math.round(dd.prob * 100)} %</span>
       ${dd.ens1 != null ? `<span class="chip">${Math.round(dd.ens1 * 51)} scénarios ECMWF sur 51 donnent de la pluie</span>` : ''}
