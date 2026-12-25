@@ -195,6 +195,20 @@ main:not(.hidden),#v-radar:not(.hidden){animation:fadein .28s ease-out}
 .viz>div{min-width:0}
 .compass .needle{transform-origin:60px 60px;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .sunarc{width:160px;height:82px;flex:none}
+.mt-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.mt-k{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.mt-k small{display:block;font-size:12px;color:var(--mute)}.mt-k b{font-family:'Red Hat Display';font-size:20px;display:inline-flex;align-items:center;gap:4px}.mt-k svg{width:14px;height:14px}
+.mt-b{margin:6px 0;padding:9px 12px;border-radius:12px;font-weight:700;font-size:14px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.mt-h{font-size:15px;margin:14px 0 8px}
+.alts{display:grid;gap:6px}
+.alt{display:grid;grid-template-columns:86px 70px minmax(0,1fr) 62px;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--line)}
+.alt.here{border-color:rgba(243,210,122,.55)}
+.al-e b{display:block;font-family:'Red Hat Display';font-size:16px}.al-e small{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-t{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1}.al-t small{display:block;font:600 11px 'Red Hat Text';color:var(--mute);margin-top:3px}
+.al-p{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.al-p .mm{font-size:11.5px;padding:1px 7px}
+.frz{font-size:11px;font-weight:800;color:#9fd8ff;background:rgba(159,216,255,.15);border-radius:6px;padding:1px 6px}
+.al-w{text-align:right;font-size:12px;display:flex;align-items:center;justify-content:flex-end;gap:3px}.al-w svg{width:12px;height:12px}.al-w b{font-size:15px}.al-w small{display:none}
+.fzc{width:100%;height:auto;display:block}
 .brief{background:linear-gradient(160deg,rgba(243,210,122,.10),rgba(9,17,44,.34) 45%)!important;border-color:rgba(243,210,122,.28)!important}
 .skel{border-radius:12px;background:linear-gradient(90deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.06) 100%);background-size:200% 100%;animation:shim 1.3s linear infinite}
 @keyframes shim{to{background-position:-200% 0}}
@@ -244,7 +258,7 @@ body.hdr-hide .hgrp{top:0}
 </style>
 <main id="v-prev" class="wrap">
   <div id="rubs"><div class="scroll">
-    <a href="#r-now" class="on">Résumé</a><a href="#r-per">Aujourd'hui · Demain</a><a href="#r-48">12 heures</a><a href="#r-det">Détails</a><a href="#r-courbe">Courbes</a>
+    <a href="#r-now" class="on">Résumé</a><a href="#r-per">Aujourd'hui · Demain</a><a href="#r-mont">Montagne</a><a href="#r-48">12 heures</a><a href="#r-det">Détails</a><a href="#r-courbe">Courbes</a>
   </div></div>
   <div id="err" class="card hidden"></div>
 
@@ -275,6 +289,11 @@ body.hdr-hide .hgrp{top:0}
   <div class="card sec" id="r-per">
     <div class="seg per-seg" id="per-sel"><button data-p="0" aria-pressed="true">Aujourd'hui</button><button data-p="1" aria-pressed="false">Demain</button></div>
     <div id="periods"></div>
+  </div>
+
+  <div class="card sec hidden" id="r-mont">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 20 9 7l4 7 3-4 6 10z"/><path d="M7.5 10 9 7l1.6 3"/></svg><h2>Montagne</h2></div>
+    <div id="mont"></div>
   </div>
 
   <div class="card sec" id="r-48">
@@ -482,6 +501,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=4.6"></script>
+<script src="app.js?v=4.7"></script>
 </body>
 </html>

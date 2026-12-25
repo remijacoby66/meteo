@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.6';
+const VERSION = '4.7';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -194,6 +194,15 @@ function fillGaps(a, max, circ) {
   }
   return o;
 }
+/* Montagne : la même prévision recalculée à plusieurs altitudes + vents et températures en altitude */
+async function fetchMountain(p, elev) {
+  const base = Math.max(0, Math.round(elev || 0));
+  const lv = [base, ...[1000, 1500, 2000, 2500, 3000].filter(e => e > base + 250)].slice(0, 6);
+  const q = n => Array(lv.length).fill(n).join(',');
+  const j = await getJSON(`${API}?latitude=${q(p.lat)}&longitude=${q(p.lon)}&elevation=${lv.join(',')}&hourly=temperature_2m,precipitation,snowfall,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,freezing_level_height,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,cloud_cover_low&forecast_days=3&timezone=auto`);
+  const arr = Array.isArray(j) ? j : [j];
+  return { lv, sites: arr.map(x => x.hourly), off: arr[0].utc_offset_seconds || 0 };
+}
 /* Ensemble ECMWF : 51 scénarios pour de vraies probabilités */
 async function fetchEns(p) {
   const j = await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${p.lat}&longitude=${p.lon}&hourly=precipitation,temperature_2m&models=ecmwf_ifs025&forecast_days=10&timezone=auto`);
@@ -377,8 +386,8 @@ async function doLoad(force) {
       const res = await Promise.allSettled(MODELS.map(m => fetchModel(m, place)));
       const raw = res.filter(r => r.status === 'fulfilled').map(r => r.value);
       if (!raw.length) throw new Error(res[0].reason?.message || 'aucun modèle n’a répondu');
-      const [base, nc, ens] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null), fetchEns(place).catch(() => null)]);
-      pack = { at: Date.now(), raw, base, nc, ens };
+      const [base, nc, ens, mt] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null), fetchEns(place).catch(() => null), fetchMountain(place, raw[0].elev).catch(() => null)]);
+      pack = { at: Date.now(), raw, base, nc, ens, mt };
       LS.set(key, pack);
     }
     render(pack);
@@ -450,6 +459,7 @@ function render(pack) {
   renderNowcast();
   renderAlerts(i0);
   renderDetails(pack.base, cur, today, i0);
+  renderMountain(pack.mt, cur);
 
   // 12 h
   const hrs = H.slice(i0, i0 + 48);
@@ -675,6 +685,71 @@ const FX = (() => {
     pause(p) { paused = p; if (!p) go(); }
   };
 })();
+
+/* ---------- Montagne ---------- */
+function renderMountain(mt, cur) {
+  const card = $('r-mont');
+  if (!mt || !mt.sites || !mt.sites[0] || !mt.sites[0].time) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const T = mt.sites[0].time, nk = nowKey(mt.off); let i0 = T.findIndex(x => x.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
+  const win = (a, n = 24) => a.slice(i0, i0 + n).filter(v => v != null);
+  const s0 = mt.sites[0];
+  // altitude du 0 °C et limite pluie-neige
+  const fz = s0.freezing_level_height || [];
+  const fzNow = fz[i0], fz48 = fz.slice(i0, i0 + 48);
+  const lim = v => Math.max(0, Math.round((v - 300) / 50) * 50);
+  // étages
+  const rows = mt.lv.map((e, k) => {
+    const h = mt.sites[k]; if (!h) return '';
+    const tn = h.temperature_2m[i0], tt = win(h.temperature_2m), sn = win(h.snowfall).reduce((a, b) => a + b, 0), pr = win(h.precipitation).reduce((a, b) => a + b, 0);
+    const g = Math.max(0, ...win(h.wind_gusts_10m)), wd = h.wind_direction_10m[i0];
+    const frost = Math.min(...tt) <= 0;
+    return `<div class="alt${k === 0 ? ' here' : ''}">
+      <div class="al-e"><b>${e} m</b><small>${k === 0 ? esc(place.name) : e >= 2500 ? 'Hauts sommets' : e >= 1800 ? 'Crêtes' : 'Mi-pente'}</small></div>
+      <div class="al-t" style="color:${tColor(tn)}">${r0(tn)}°<small>${r0(Math.min(...tt))}° / ${r0(Math.max(...tt))}°</small></div>
+      <div class="al-p">${sn >= 0.3 ? `<span class="mm sn">${FLAKE}${r1(sn)} cm</span>` : pr >= 0.2 ? `<span class="mm">${DROP}${r1(pr)} mm</span>` : '<span class="mm dry">Sec</span>'}${frost ? '<span class="frz">gel</span>' : ''}</div>
+      <div class="al-w">${ARROW(wd)}<b>${r0(g)}</b><small>km/h raf.</small></div>
+    </div>`;
+  }).join('');
+  // vents en altitude et inversion
+  const w85 = s0.wind_speed_850hPa?.[i0], d85 = s0.wind_direction_850hPa?.[i0], w70 = s0.wind_speed_700hPa?.[i0], d70 = s0.wind_direction_700hPa?.[i0];
+  const t85 = s0.temperature_850hPa?.[i0], low = s0.cloud_cover_low?.[i0];
+  const inv = t85 != null && s0.temperature_2m[i0] != null && t85 > s0.temperature_2m[i0] + 1;
+  const badges = [];
+  if (inv) badges.push(['#ffd34d', `Inversion : plus doux vers 1 500 m (${r0(t85)}°) qu’en bas (${r0(s0.temperature_2m[i0])}°)` + (low >= 60 ? ', mer de nuages probable' : '')]);
+  const w70max = Math.max(0, ...win(s0.wind_speed_700hPa || []));
+  if (w70max >= 70) badges.push(['#ff7a7a', `Vent violent sur les sommets : jusqu’à ${r0(w70max)} km/h vers 3 000 m`]);
+  else if (w70max >= 45) badges.push(['#ffb347', `Vent soutenu sur les crêtes : jusqu’à ${r0(w70max)} km/h vers 3 000 m`]);
+  const snowTot = win(mt.sites.at(-1).snowfall).reduce((a, b) => a + b, 0);
+  if (snowTot >= 2) badges.push(['#ffffff', `${r0(snowTot)} cm de neige attendus à ${mt.lv.at(-1)} m d’ici 24 h`]);
+  // courbe du 0 °C
+  let chart = '';
+  if (fz48.some(v => v != null)) {
+    const W = 320, H = 110, vs = fz48.map(v => v ?? NaN), mx = Math.max(...vs.filter(v => !isNaN(v)), (mt.lv.at(-1) || 2000) + 200), mn = 0;
+    const X = i => 30 + i * (W - 40) / (vs.length - 1), Y = v => 10 + (1 - (v - mn) / (mx - mn)) * (H - 30);
+    const line = vs.map((v, i) => isNaN(v) ? '' : `${i && !isNaN(vs[i - 1]) ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+    const sline = vs.map((v, i) => isNaN(v) ? '' : `${i && !isNaN(vs[i - 1]) ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(Math.max(0, v - 300)).toFixed(1)}`).join('');
+    const base = mt.lv[0];
+    let lab = ''; for (let i = 0; i < vs.length; i += 12) lab += `<text x="${X(i)}" y="${H - 4}" font-size="10" fill="rgba(255,255,255,.7)" text-anchor="middle">${i ? T[i0 + i].slice(11, 13) + 'h' : 'Maint.'}</text>`;
+    let ax = ''; for (const a of [0, 1000, 2000, 3000, 4000]) if (a <= mx) ax += `<line x1="30" x2="${W - 10}" y1="${Y(a)}" y2="${Y(a)}" stroke="rgba(255,255,255,.12)"/><text x="26" y="${Y(a) + 3}" font-size="9" fill="rgba(255,255,255,.6)" text-anchor="end">${a / 1000}k</text>`;
+    chart = `<svg viewBox="0 0 ${W} ${H}" class="fzc" aria-label="Altitude du 0 degré sur 48 heures">${ax}
+      <rect x="30" y="${Y(base)}" width="${W - 40}" height="${Math.max(0, H - 20 - Y(base))}" fill="rgba(125,255,176,.08)"/>
+      <path d="${sline}" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4 3" opacity=".8"/>
+      <path d="${line}" fill="none" stroke="#5fe3ff" stroke-width="2.5" stroke-linejoin="round"/>${lab}</svg>
+      <div class="small mute"><span style="color:#5fe3ff">━</span> altitude du 0 °C &nbsp; <span style="color:#fff">┅</span> limite pluie-neige &nbsp; zone verte : sous ${base} m</div>`;
+  }
+  $('mont').innerHTML = `
+    <div class="mt-top">
+      <div class="mt-k"><small>Altitude du 0 °C</small><b style="color:#5fe3ff">${fzNow != null ? Math.round(fzNow / 50) * 50 + ' m' : '–'}</b></div>
+      <div class="mt-k"><small>Limite pluie-neige</small><b>${fzNow != null ? '≈ ' + lim(fzNow) + ' m' : '–'}</b></div>
+      ${w85 != null ? `<div class="mt-k"><small>Vent à 1 500 m</small><b style="color:#ffb347">${ARROW(d85)} ${r0(w85)} km/h</b></div>` : ''}
+      ${w70 != null ? `<div class="mt-k"><small>Vent à 3 000 m</small><b style="color:#ffb347">${ARROW(d70)} ${r0(w70)} km/h</b></div>` : ''}
+    </div>
+    ${badges.map(([c, s]) => `<div class="mt-b" style="--c:${c}">${esc(s)}</div>`).join('')}
+    <h3 class="disp mt-h">Étage par étage, prochaines 24 h</h3>
+    <div class="alts">${rows}</div>
+    ${chart ? `<h3 class="disp mt-h">0 °C et limite de la neige sur 48 h</h3>${chart}` : ''}`;
+}
 
 /* ---------- Alertes (calculées, non officielles) ---------- */
 function renderAlerts(i0) {
@@ -1242,7 +1317,7 @@ new ResizeObserver(setHH).observe(hdr);
 const rubs = [...document.querySelectorAll('#rubs a')];
 rubs.forEach(a => a.addEventListener('click', e => { e.preventDefault(); const el = document.querySelector(a.getAttribute('href')); if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - hdr.offsetHeight - 60, behavior: 'smooth' }); }));
 const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) rubs.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.dataset.rub)); }); }, { rootMargin: '-35% 0px -60% 0px' });
-[['r-now', 'r-now'], ['r-per', 'r-per'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
+[['r-now', 'r-now'], ['r-per', 'r-per'], ['r-mont', 'r-mont'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
 /* ---------- Démarrage ---------- */
 { const q = new URLSearchParams(location.search); const la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }
