@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.9';
+const VERSION = '4.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -437,15 +437,21 @@ function render(pack) {
   if (!D.days.some(d => d.d === selDay)) selDay = D.days[0]?.d;
   $('days').innerHTML = D.days.map((d, k) => {
     const dt = dateOf(d.d), wet = d.pr >= 0.3 || d.sn >= 0.3;
+    const hs = d.hs, wsM = Math.max(...hs.map(o => o.ws || 0)), rh = wmean(hs.map(o => [o.rh, 1])), noon = hs.find(o => o.t.slice(11, 13) === '14') || hs[0];
+    const sh = d.sun?.shine != null ? r1(d.sun.shine / 3600) + ' h' : '–';
     return `<button class="dc${d.d === selDay ? ' on' : ''}" data-d="${esc(d.d)}" aria-pressed="${d.d === selDay}">
-      <div class="dc-n">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Auj.' : JOURS_L[dt.getDay()]}</div>
+      <div class="dc-n">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Auj.' : JOURS[dt.getDay()].replace('.', '')}</div>
       <div class="dc-d">${dt.getDate()} ${MOIS[dt.getMonth()]}</div>
       ${ic(d.kind)}
       <div class="dc-t"><b style="color:${tColor(d.tmax)}">${r0(d.tmax)}°</b><span>${r0(d.tmin)}°</span></div>
       <div class="dc-r"><i style="left:${(d.tmin - lo) / sp * 100}%;right:${100 - (d.tmax - lo) / sp * 100}%;background:linear-gradient(90deg,${tColor(d.tmin)},${tColor(d.tmax)})"></i></div>
       <div class="dc-p">${wet ? mmBadge(d.pr, d.sn) : '<span class="mm dry">Sec</span>'}</div>
       <div class="dc-s">${wet ? Math.round(d.prob * 100) + ' %' : '&nbsp;'}</div>
-      <div class="dc-w">${ARROW(D.H.find(o => o.t.startsWith(d.d) && o.t.slice(11, 13) === '14')?.wd ?? 0)} ${r0(d.wg)} km/h</div>
+      <div class="dc-k"><span>Vent</span><b>${ARROW(noon.wd)}${r0(wsM)}</b></div>
+      <div class="dc-k"><span>Raf.</span><b>${r0(d.wg)}</b></div>
+      <div class="dc-k"><span>Hum.</span><b>${r0(rh)}%</b></div>
+      <div class="dc-k"><span>Soleil</span><b>${sh}</b></div>
+      <div class="dc-k"><span>UV</span><b>${d.sun?.uv != null ? r0(d.sun.uv) : '–'}</b></div>
       <div class="dc-c"><span class="dot" style="background:${confCol(d.conf)}"></span>${confLbl(d.conf)}</div>
     </button>`;
   }).join('');

@@ -269,17 +269,18 @@ img.ic{object-fit:contain}
 .hsum{margin:-4px 4px 6px;font-size:13px}.hsum .ic{width:24px;height:24px}.hsum b{font-size:17px}
 .hgrp{padding:8px 2px 6px;font-size:15px}.hgrp span{padding:4px 12px}.hgrp em{font-size:12px}
 #days-wrap{margin-top:4px}
-.dc{scroll-snap-align:start;width:104px;flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 5px;border-radius:18px;background:rgba(9,17,44,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);text-align:center;transition:border-color .2s}
+.dc{scroll-snap-align:start;width:80px;flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 8px;border-radius:18px;background:rgba(9,17,44,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);text-align:center;transition:border-color .2s}
 .dc.on{border-color:var(--acc);background:linear-gradient(180deg,rgba(243,210,122,.22),rgba(9,17,44,.45))}
-.dc-n{font-family:'Red Hat Display';font-weight:800;font-size:14px}
-.dc-d{font-size:11px;color:var(--mute);margin-top:-3px}
-.dc .ic{width:46px;height:46px}
-.dc-t{display:flex;align-items:baseline;gap:5px}.dc-t b{font-family:'Red Hat Display';font-size:21px;font-weight:800;line-height:1}.dc-t span{font-size:13px;color:var(--mute);font-weight:700}
-.dc-r{position:relative;width:88%;height:4px;border-radius:2px;background:rgba(255,255,255,.12)}.dc-r i{position:absolute;top:0;bottom:0;border-radius:2px}
-.dc-p{min-height:22px;display:flex;flex-wrap:wrap;justify-content:center;gap:3px}.dc-p .mm{font-size:11px;padding:1px 6px}.dc-p .mm svg{width:9px;height:9px}
-.dc-s{font-size:10px;color:var(--cool);margin-top:-2px}
-.dc-w{font-size:10.5px;display:flex;align-items:center;gap:3px;color:var(--mute)}.dc-w svg{width:10px;height:10px;color:var(--ink)}
-.dc-c{font-size:10px;color:var(--mute);display:flex;align-items:center;gap:4px}.dc-c .dot{width:7px;height:7px;border-radius:50%}
+.dc-n{font-family:'Red Hat Display';font-weight:800;font-size:15px;text-transform:capitalize}
+.dc-d{font-size:10.5px;color:var(--mute);margin-top:-3px}
+.dc .ic{width:42px;height:42px}
+.dc-t{display:flex;flex-direction:column;align-items:center;line-height:1}.dc-t b{font-family:'Red Hat Display';font-size:21px;font-weight:800}.dc-t span{font-size:13px;color:var(--mute);font-weight:700;margin-top:2px}
+.dc-r{position:relative;width:80%;height:4px;border-radius:2px;background:rgba(255,255,255,.12);margin:2px 0}.dc-r i{position:absolute;top:0;bottom:0;border-radius:2px}
+.dc-p{min-height:20px;display:flex;flex-direction:column;align-items:center;gap:2px}.dc-p .mm{font-size:10.5px;padding:1px 5px;gap:2px}.dc-p .mm svg{width:8px;height:8px}.dc-p .mm+.mm{margin:0}
+.dc-s{font-size:10px;color:var(--cool);margin-top:-2px;min-height:12px}
+.dc-k{width:100%;display:flex;justify-content:space-between;align-items:center;padding:3px 4px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;color:var(--mute)}
+.dc-k b{display:inline-flex;align-items:center;gap:2px;color:var(--ink);font-size:11.5px}.dc-k svg{width:9px;height:9px}
+.dc-c{font-size:10px;color:var(--mute);display:flex;align-items:center;gap:4px;margin-top:2px}.dc-c .dot{width:7px;height:7px;border-radius:50%}
 #day-det .band{margin:0 -16px}
 #day-det .chip{font-size:13px;padding:4px 10px}
 #day-det h2{font-size:18px}
@@ -409,6 +410,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=3.9"></script>
+<script src="app.js?v=4.0"></script>
 </body>
 </html>
