@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.1';
+const VERSION = '3.2';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -325,10 +325,14 @@ const confLbl = c => (c >= 75 ? 'Élevée' : c >= 50 ? 'Moyenne' : 'Faible');
 const confCol = c => (c >= 75 ? '#4fc1c6' : c >= 50 ? '#f7e463' : '#e8452c');
 
 /* ---------- Chargement ---------- */
-let loading = false;
-async function load(force) {
-  if (!place) { show('lieux'); return; }
-  if (loading) return; loading = true;
+let loading = null;
+function load(force) {
+  if (!place) { show('lieux'); return Promise.resolve(); }
+  if (loading) return loading;
+  loading = doLoad(force).finally(() => { loading = null; });
+  return loading;
+}
+async function doLoad(force) {
   $('err').classList.add('hidden');
   const key = 'mm_cache_' + place.lat.toFixed(3) + '_' + place.lon.toFixed(3);
   const c = LS.get(key, null);
@@ -349,7 +353,7 @@ async function load(force) {
   } catch (e) {
     if (c) { render(c); err('Pas de connexion : affichage des dernières prévisions enregistrées (' + new Date(c.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ').'); }
     else err('Impossible de charger la météo : ' + e.message);
-  } finally { loading = false; }
+  }
 }
 function err(t) { const e = $('err'); e.textContent = t; e.classList.remove('hidden'); }
 
@@ -820,7 +824,7 @@ const GridLayer = (typeof L !== 'undefined') ? L.Layer.extend({
       if (v != null) {
         const s = fl === 'pr' ? r1(v) + ' mm' : fl === 'tp' ? r0(v) + '°' : fl === 'ws' ? r0(v) + ' km/h' : r0(v) + ' %';
         x.font = '700 13px "Red Hat Text",sans-serif'; const w = x.measureText(s).width + 14;
-        x.fillStyle = 'rgba(11,20,51,.92)'; x.beginPath(); x.roundRect(p.x + 10, p.y - 12, w, 24, 8); x.fill();
+        x.fillStyle = 'rgba(11,20,51,.92)'; x.beginPath(); if (x.roundRect) x.roundRect(p.x + 10, p.y - 12, w, 24, 8); else x.rect(p.x + 10, p.y - 12, w, 24); x.fill();
         x.fillStyle = '#f7e463'; x.fillText(s, p.x + 17, p.y + 5);
       }
     }
@@ -970,8 +974,35 @@ function gps() {
     $('lieu-sub').textContent = sub;
   }, () => { err('Localisation refusée. Autorisez-la dans les réglages, ou cherchez un lieu.'); if (place) $('lieu-sub').textContent = place.sub || ''; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
 }
-$('btn-refresh').addEventListener('click', () => { load(true); if (map && !$('v-radar').classList.contains('hidden')) loadRadar(); });
-$('lieu-btn').addEventListener('click', () => { show('lieux'); setTimeout(() => $('q').focus(), 50); });
+$('btn-refresh').addEventListener('click', async () => {
+  const b = $('btn-refresh'); if (b.classList.contains('spin')) return;
+  b.classList.add('spin');
+  try {
+    if (map) { loadRadar(); if (mode === 'prev') { G = null; loadGrid(); } }
+    await load(true);
+    if (!$('err').classList.contains('hidden')) toast('Mise à jour impossible');
+    else toast('À jour · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+  } finally { b.classList.remove('spin'); }
+});
+function renderDrop() {
+  const d = $('drop');
+  d.innerHTML = stars.map((s, i) => { const sm = LS.get(sumKey(s), null); return `<button class="dd${same(s, place) ? ' on' : ''}" data-d="${i}">${sm ? `<img src="img/${esc(IMG[sm.k] || 'soleil-nuage')}.webp" alt="">` : '<span class="ph"></span>'}<span class="nm"><b>${s.gps ? '◎ ' : ''}${esc(s.name)}</b><small>${esc(s.sub || '')}</small></span>${sm ? `<b class="tp">${esc(sm.t)}°</b>` : ''}</button>`; }).join('') +
+    `<div class="dd-act"><button id="dd-gps">◎ Ma position</button><button id="dd-add">＋ Ajouter une ville</button><button id="dd-man">Gérer</button></div>`;
+}
+function toggleDrop(on) {
+  const d = $('drop'); on = on ?? d.classList.contains('hidden');
+  if (on) renderDrop();
+  d.classList.toggle('hidden', !on); $('lieu-btn').setAttribute('aria-expanded', on);
+}
+$('lieu-btn').addEventListener('click', e => { e.stopPropagation(); toggleDrop(); });
+$('drop').addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('[data-d]'); if (b) { toggleDrop(false); const p = stars[+b.dataset.d]; if (!same(p, place)) setPlace(p, true); return; }
+  if (e.target.closest('#dd-gps')) { toggleDrop(false); gps(); return; }
+  if (e.target.closest('#dd-add')) { toggleDrop(false); show('lieux'); setTimeout(() => $('q').focus(), 50); return; }
+  if (e.target.closest('#dd-man')) { toggleDrop(false); show('lieux'); }
+});
+document.addEventListener('click', () => toggleDrop(false));
 
 /* ---------- Navigation ---------- */
 function fitRadar() {
@@ -985,7 +1016,7 @@ function show(v) {
   ['prev', 'hours', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   FX.pause(v === 'radar');
-  if (v === 'radar') { fitRadar(); setTimeout(initMap, 30); } else play(false);
+  if (v === 'radar') { fitRadar(); setTimeout(initMap, 30); setTimeout(fitRadar, 350); setTimeout(fitRadar, 1000); } else play(false);
   scrollTo(0, 0);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });

@@ -62,6 +62,18 @@ header .wrap{display:flex;align-items:center;gap:10px}
 #lieu-btn>div{min-width:0;overflow:hidden}
 .ibtn{width:42px;height:42px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
 .ibtn svg{width:22px;height:22px}
+.chev{width:18px;height:18px;flex:none;color:var(--acc);transition:transform .2s}
+#lieu-btn[aria-expanded=true] .chev{transform:rotate(180deg)}
+#drop{position:absolute;left:16px;right:16px;top:6px;z-index:900;background:#0d1838;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(243,210,122,.35);border-radius:20px;padding:6px;box-shadow:0 20px 50px rgba(0,0,0,.5);max-height:60vh;overflow:auto;animation:dd .18s ease-out}
+@keyframes dd{from{opacity:0;transform:translateY(-6px)}}
+.dd{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:14px;min-height:56px}
+.dd.on{background:rgba(243,210,122,.14)}
+.dd img,.dd .ph{width:40px;height:40px;flex:none}
+.dd .nm{flex:1;min-width:0}.dd .nm b{display:block;font-size:16px}.dd .nm small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd .tp{font-family:'Red Hat Display';font-size:20px;color:var(--acc)}
+.dd-act{display:flex;flex-wrap:wrap;gap:6px;padding:8px 4px 4px;border-top:1px solid var(--line);margin-top:4px}
+.dd-act button{flex:1 1 auto;min-height:44px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:700;font-size:14px}
+#btn-refresh.spin svg{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .hlogo{width:40px;height:40px;flex:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.35))}
 #btn-star[aria-pressed=true]{color:var(--acc)}
 #cities{display:flex;gap:8px;padding-top:10px}
@@ -75,14 +87,16 @@ header .wrap{gap:8px}
 </style>
 <header><div class="wrap">
   <img src="img/logo.webp" alt="Tramontane" class="hlogo" width="40" height="40">
-  <button id="lieu-btn" aria-label="Changer de lieu">
+  <button id="lieu-btn" aria-label="Choisir une ville" aria-expanded="false" aria-haspopup="true">
     <div><div id="lieu-nom">Tramontane</div><div id="lieu-sub">Choisissez un lieu</div></div>
+    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
   </button>
   <button class="ibtn" id="btn-star" aria-label="Ajouter aux favoris" aria-pressed="false"></button>
   <button class="ibtn" id="btn-share" aria-label="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
   <button class="ibtn" id="btn-refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </div>
 <div class="wrap"><div class="scroll" id="cities"></div></div>
+<div class="wrap" style="position:relative"><div id="drop" class="hidden" role="menu"></div></div>
 </header>
 
 <!-- ===== PRÉVISIONS ===== -->
@@ -336,6 +350,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=3.1"></script>
+<script src="app.js?v=3.2"></script>
 </body>
 </html>
