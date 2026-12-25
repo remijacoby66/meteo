@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.7';
+const VERSION = '4.9';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -689,8 +689,8 @@ const FX = (() => {
 /* ---------- Montagne ---------- */
 function renderMountain(mt, cur) {
   const card = $('r-mont');
-  if (!mt || !mt.sites || !mt.sites[0] || !mt.sites[0].time) { card.classList.add('hidden'); return; }
-  card.classList.remove('hidden');
+  if (!mt || !mt.sites || !mt.sites[0] || !mt.sites[0].time) { card.classList.add('hidden'); $('mont-none').classList.remove('hidden'); return; }
+  card.classList.remove('hidden'); $('mont-none').classList.add('hidden');
   const T = mt.sites[0].time, nk = nowKey(mt.off); let i0 = T.findIndex(x => x.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
   const win = (a, n = 24) => a.slice(i0, i0 + n).filter(v => v != null);
   const s0 = mt.sites[0];
@@ -1285,7 +1285,7 @@ function fitRadar() {
 }
 addEventListener('resize', () => { if (!$('v-radar').classList.contains('hidden')) fitRadar(); });
 function show(v) {
-  ['prev', 'hours', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
+  ['prev', 'hours', 'days', 'mont', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   FX.pause(v === 'radar'); document.body.classList.toggle('map-on', v === 'radar'); document.body.classList.remove('hdr-hide');
   if (v === 'radar') { fitRadar(); setTimeout(initMap, 30); setTimeout(fitRadar, 350); setTimeout(fitRadar, 1000); } else play(false);
@@ -1317,12 +1317,37 @@ new ResizeObserver(setHH).observe(hdr);
 const rubs = [...document.querySelectorAll('#rubs a')];
 rubs.forEach(a => a.addEventListener('click', e => { e.preventDefault(); const el = document.querySelector(a.getAttribute('href')); if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - hdr.offsetHeight - 60, behavior: 'smooth' }); }));
 const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) rubs.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.dataset.rub)); }); }, { rootMargin: '-35% 0px -60% 0px' });
-[['r-now', 'r-now'], ['r-per', 'r-per'], ['r-mont', 'r-mont'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
+[['r-now', 'r-now'], ['r-per', 'r-per'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
+/* ---------- Présentation au premier lancement ---------- */
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ONB = [
+  () => `<img class="lg" src="img/logo.webp" alt="Tramontane"><h1>Bienvenue sur Tramontane</h1><p>La météo qui croise les meilleurs modèles du monde pour te donner la prévision la plus juste possible.</p><div class="ics"><img src="img/soleil.webp" alt=""><img src="img/averses.webp" alt=""><img src="img/neige.webp" alt=""><img src="img/vent.webp" alt=""></div>`,
+  () => `<img src="img/soleil-nuage.webp" alt="" style="width:110px"><h1>Choisis tes villes</h1><p>Touche « Ma position » pour te localiser : l’endroit est gardé dans tes villes, même quand tu en pars. Ajoute autant de villes que tu veux, elles s’affichent en haut.</p><button class="abt" id="onb-gps" style="margin-top:6px">◎ Me localiser maintenant</button>`,
+  () => standalone ? `<img src="img/averses.webp" alt="" style="width:110px"><h1>Comment la lire</h1><div class="legend-l"><div><b style="color:#7dffb0">En bref</b> : ta journée en quelques phrases, tout en haut.</div><div><span class="mm">${DROP}6 mm</span> la pluie, <span class="mm sn">${FLAKE}3 cm</span> la neige.</div><div><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#4fc1c6"></span>La confiance : vert quand les modèles sont d’accord, rouge quand c’est incertain.</div><div>Onglet <b>Carte</b> : radar, puis pluie, vent et température qui défilent sur 8 h ou 4 jours.</div></div>`
+    : `<img src="img/logo.webp" alt="" style="width:120px"><h1>Installe-la sur ton téléphone</h1><div class="steps"><div><b>1</b>Dans Safari, touche le bouton Partager (le carré avec une flèche).</div><div><b>2</b>Choisis « Sur l’écran d’accueil ».</div><div><b>3</b>Touche « Ajouter » : Tramontane s’ouvre en plein écran et se met à jour toute seule.</div></div>`
+];
+let onbI = 0;
+function showOnb(i) {
+  onbI = i; $('onb').classList.remove('hidden');
+  $('onb-st').innerHTML = ONB[i](); $('onb-st').style.animation = 'none'; void $('onb-st').offsetWidth; $('onb-st').style.animation = '';
+  $('onb-dots').innerHTML = ONB.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('onb-go').textContent = i === ONB.length - 1 ? 'Commencer' : 'Suivant';
+  $('onb-gps')?.addEventListener('click', () => { gps(); $('onb-gps').textContent = 'Localisation…'; });
+}
+function endOnb() { $('onb').classList.add('hidden'); LS.set('mm_onb', 1); if (!place) show('lieux'); }
+$('onb-go').addEventListener('click', () => onbI < ONB.length - 1 ? showOnb(onbI + 1) : endOnb());
+$('onb-sk').addEventListener('click', endOnb);
+$('ab-onb').addEventListener('click', () => showOnb(0));
+$('ab-share').addEventListener('click', () => $('btn-share').click());
+$('ab-upd').addEventListener('click', () => { sessionStorage.removeItem('mm_rl'); toast('Recherche de mise à jour…'); fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== VERSION) checkVersion(); else toast('Tramontane est à jour (v' + VERSION + ')'); }).catch(() => toast('Pas de connexion')); });
+$('ab-ver').textContent = 'Version ' + VERSION + (standalone ? ' · installée sur l’écran d’accueil' : '');
+
 /* ---------- Démarrage ---------- */
 { const q = new URLSearchParams(location.search); const la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }
 renderFavs(); renderCities();
-if (place) load(false); else { show('lieux'); $('hero-desc').textContent = 'Choisissez un lieu'; if (navigator.geolocation) gps(); }
+if (!LS.get('mm_onb', 0)) showOnb(0);
+if (place) load(false); else { show('lieux'); $('hero-desc').textContent = 'Choisissez un lieu'; }
 /* Mises à jour automatiques : l'appli installée sur l'écran d'accueil récupère la dernière version à chaque ouverture */
 if ('serviceWorker' in navigator) {
   const hadCtl = !!navigator.serviceWorker.controller;
