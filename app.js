@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.8';
+const VERSION = '3.9';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -704,11 +704,12 @@ $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('shee
 addEventListener('keydown', e => { if (e.key === 'Escape') $('sheet').classList.add('hidden'); });
 
 /* ---------- Radar ---------- */
+let mapAt = null;
 let map = null, frames = [], layers = [], timer = null, mark = null, radarAt = 0;
 function initMap() {
-  if (map) { map.invalidateSize(); if (place) { map.setView([place.lat, place.lon], map.getZoom()); setMark(); } if (Date.now() - radarAt > 5 * 60e3) loadRadar(); return; }
+  if (map) { map.invalidateSize(); if (place) { if (!mapAt || !same(mapAt, place)) { map.setView([place.lat, place.lon], Math.max(10, map.getZoom())); mapAt = { ...place }; } setMark(); } if (Date.now() - radarAt > 5 * 60e3) loadRadar(); return; }
   if (typeof L === 'undefined') { $('rad-note').textContent = 'Carte indisponible (pas de connexion).'; return; }
-  map = L.map('map', { zoomControl: false, attributionControl: true }).setView(place ? [place.lat, place.lon] : [46.6, 2.5], place ? 8 : 5);
+  map = L.map('map', { zoomControl: false, attributionControl: true }).setView(place ? [place.lat, place.lon] : [46.6, 2.5], place ? 10 : 5);
   map.createPane('labels'); map.getPane('labels').style.zIndex = 650; map.getPane('labels').style.pointerEvents = 'none';
   const IGN = (layer, fmt, style = 'normal') => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=PM&FORMAT=${fmt}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
   const ignAtt = '© <a href="https://www.ign.fr/">IGN</a>';
@@ -739,6 +740,7 @@ function setMark() {
   if (!map || !place) return;
   if (mark) mark.setLatLng([place.lat, place.lon]);
   else mark = L.circleMarker([place.lat, place.lon], { radius: 7, color: '#0b1433', weight: 3, fillColor: '#f7e463', fillOpacity: 1, pane: 'labels' }).addTo(map);
+  mark.unbindTooltip(); mark.bindTooltip(esc(place.name), { permanent: true, direction: 'top', offset: [0, -8], className: 'ptip' });
 }
 async function loadRadar() {
   try {
@@ -810,9 +812,10 @@ const GridLayer = (typeof L !== 'undefined') ? L.Layer.extend({
       return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
     };
     const o = this._o, ox = o.getContext('2d'), img = ox.createImageData(this._cw, this._ch), px = img.data, n = this._cw * this._ch;
+    const W = (this._W && this._W.length === n) ? this._W : (this._W = new Float32Array(n));
     for (let k = 0; k < n; k++) {
       const gx = this._fx[k], gy = this._fy[k]; let col;
-      if (fl === 'pr') { const p = val(G.pr, gx, gy), s = val(G.sn, gx, gy); col = s >= 0.03 && s * 0.7 >= p * 0.5 ? sc(SCALES.sn.stops, s) : sc(SCALES.pr.stops, p); }
+      if (fl === 'pr') { const p = val(G.pr, gx, gy), s = val(G.sn, gx, gy); W[k] = isNaN(p) ? 0 : Math.max(p, s || 0); col = s >= 0.03 && s * 0.7 >= p * 0.5 ? sc(SCALES.sn.stops, s) : sc(SCALES.pr.stops, p); }
       else col = sc(SCALES[fl].stops, val(G[fl], gx, gy));
       if (!col) continue;
       const q = k * 4; px[q] = col[0]; px[q + 1] = col[1]; px[q + 2] = col[2]; px[q + 3] = col[3] * 255;
@@ -822,6 +825,7 @@ const GridLayer = (typeof L !== 'undefined') ? L.Layer.extend({
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(o, 0, 0, this._cw * this._st, this._ch * this._st);
     const m = this._m, sz = this._sz;
+    if (fl === 'pr') contours(x, W, this._cw, this._ch, this._st);
     if (fl === 'ws') {
       x.strokeStyle = 'rgba(11,20,51,.8)'; x.fillStyle = 'rgba(11,20,51,.8)'; x.lineWidth = 2;
       for (let py = 40; py < sz.y; py += 64) for (let pxx = 32; pxx < sz.x; pxx += 64) {
@@ -845,10 +849,32 @@ const GridLayer = (typeof L !== 'undefined') ? L.Layer.extend({
     }
   }
 }) : null;
+/* Contours des zones de pluie/neige (carrés marchants) : limite de la zone, puis pluie modérée et forte */
+const CONT = [[0.1, 'rgba(255,255,255,.95)', 2], [1, 'rgba(8,24,90,.8)', 1.4], [5, 'rgba(110,0,70,.85)', 1.4]];
+function contours(x, V, cw, ch, st) {
+  const lerp = (a, b, th) => (th - a) / ((b - a) || 1e-6);
+  for (const [th, col, lw] of CONT) {
+    x.beginPath();
+    for (let j = 0; j < ch - 1; j++) for (let i = 0; i < cw - 1; i++) {
+      const a = V[j * cw + i], b = V[j * cw + i + 1], c = V[(j + 1) * cw + i + 1], d = V[(j + 1) * cw + i];
+      const idx = (a >= th ? 8 : 0) | (b >= th ? 4 : 0) | (c >= th ? 2 : 0) | (d >= th ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const X = (i + 0.5) * st, Y = (j + 0.5) * st;
+      const T = [X + lerp(a, b, th) * st, Y], R = [X + st, Y + lerp(b, c, th) * st], B = [X + lerp(d, c, th) * st, Y + st], Lp = [X, Y + lerp(a, d, th) * st];
+      const seg = (p, q) => { x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); };
+      switch (idx) {
+        case 1: case 14: seg(Lp, B); break; case 2: case 13: seg(B, R); break; case 3: case 12: seg(Lp, R); break;
+        case 4: case 11: seg(T, R); break; case 6: case 9: seg(T, B); break; case 7: case 8: seg(Lp, T); break;
+        case 5: seg(Lp, T); seg(B, R); break; case 10: seg(T, R); seg(Lp, B); break;
+      }
+    }
+    x.strokeStyle = col; x.lineWidth = lw; x.lineJoin = 'round'; x.stroke();
+  }
+}
 async function loadGrid() {
   if (gLoading || !place) return; gLoading = true;
   note('Calcul de la prévision sur la zone…');
-  const N = 13, span = 1.7;
+  const N = 15, span = 0.9; // ~200 km autour du lieu, un point tous les ~13 km
   const la0 = place.lat - span, lo0 = place.lon - span * 1.35, dla = 2 * span / (N - 1), dlo = 2 * span * 1.35 / (N - 1);
   const lats = [], lons = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { lats.push((la0 + j * dla).toFixed(3)); lons.push((lo0 + i * dlo).toFixed(3)); }
@@ -982,7 +1008,7 @@ function setPlace(p, stay, star) {
   favs = [p, ...favs.filter(f => Math.abs(f.lat - p.lat) > 0.01 || Math.abs(f.lon - p.lon) > 0.01)].slice(0, 12);
   LS.set('mm_favs', favs); renderFavs();
   renderCities(); if (!stay) show('prev'); load(false);
-  if (map) { map.setView([p.lat, p.lon], 8); setMark(); G = null; if (mode !== 'radar') loadGrid(); }
+  if (map) { map.setView([p.lat, p.lon], 10); mapAt = { ...p }; setMark(); G = null; if (mode !== 'radar') loadGrid(); }
 }
 function renderFavs() {
   $('stars-l').innerHTML = stars.length ? stars.map((f, i) => `<div style="display:flex;align-items:center"><button class="fav" data-si="${i}" style="flex:1"><div><b>${esc(f.name)}</b><div class="small mute">${esc(f.sub || '')}</div></div></button><button class="x" data-sx="${i}" aria-label="Retirer ${esc(f.name)} des favoris">✕</button></div>`).join('') : '<div class="mute small">Touchez l’étoile en haut pour ajouter la ville affichée.</div>';
