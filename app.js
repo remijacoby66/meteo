@@ -1,7 +1,7 @@
 /* Météo Mix — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '1.0';
+const VERSION = '1.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -463,7 +463,7 @@ let map = null, frames = [], layers = [], fi = 0, timer = null, mark = null, rad
 function initMap() {
   if (map) { map.invalidateSize(); if (place) { map.setView([place.lat, place.lon], map.getZoom()); setMark(); } if (Date.now() - radarAt > 5 * 60e3) loadRadar(); return; }
   if (typeof L === 'undefined') { $('rad-note').textContent = 'Carte indisponible (pas de connexion).'; return; }
-  map = L.map('map', { zoomControl: true, attributionControl: true }).setView(place ? [place.lat, place.lon] : [46.6, 2.5], place ? 8 : 5);
+  map = L.map('map', { zoomControl: false, attributionControl: true }).setView(place ? [place.lat, place.lon] : [46.6, 2.5], place ? 8 : 5);
   map.createPane('labels'); map.getPane('labels').style.zIndex = 650; map.getPane('labels').style.pointerEvents = 'none';
   const IGN = (layer, fmt, style = 'normal') => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=PM&FORMAT=${fmt}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
   const ignAtt = '© <a href="https://www.ign.fr/">IGN</a>';
@@ -480,9 +480,11 @@ function initMap() {
   let bn = LS.get('mm_base', null); if (!bases[bn]) bn = inFr(place) ? 'Relief IGN' : 'Sombre';
   bases[bn].addTo(map);
   L.control.layers(bases, null, { position: 'topright', collapsed: true }).addTo(map);
+  L.control.zoom({ position: 'topright' }).addTo(map);
   map.on('baselayerchange', e => LS.set('mm_base', e.name));
   map.attributionControl.addAttribution('Radar <a href="https://www.rainviewer.com/">RainViewer</a>');
   setMark();
+  legend();
   loadRadar();
 }
 function setMark() {
@@ -497,9 +499,11 @@ async function loadRadar() {
     layers.forEach(l => map.removeLayer(l));
     frames = past; layers = frames.map(f => L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, { opacity: 0, maxNativeZoom: 7, maxZoom: 18, zIndex: 400 }).addTo(map));
     radarAt = Date.now();
-    const r = $('rad-range'); r.max = Math.max(0, frames.length - 1); r.value = r.max;
-    showFrame(frames.length - 1);
-    $('rad-note').textContent = `Radar observé · ${frames.length} images sur 2 h`;
+    if (mode === 'radar') {
+      const r = $('rad-range'); r.max = Math.max(0, frames.length - 1); r.value = r.max;
+      showFrame(frames.length - 1);
+      $('rad-note').textContent = `Radar observé · ${frames.length} images sur 2 h`;
+    }
   } catch (e) { $('rad-note').textContent = 'Radar indisponible pour le moment.'; }
 }
 function showFrame(i) {
@@ -515,11 +519,148 @@ function play(on) {
   clearTimeout(timer); timer = null;
   $('rad-play').innerHTML = on ? PAUSE : PLAY; $('rad-play').setAttribute('aria-label', on ? 'Pause' : 'Lecture');
   if (!on) return;
-  const tick = () => { showFrame(fi + 1); timer = setTimeout(tick, fi === frames.length - 1 ? 1500 : 500); };
+  const tick = () => {
+    if (mode === 'prev' && G) { const st = gi < 48 ? 1 : 3; showGrid(gi + st >= G.T ? 0 : gi + st); timer = setTimeout(tick, gi + 3 >= G.T ? 1500 : 220); }
+    else { showFrame(fi + 1); timer = setTimeout(tick, fi === frames.length - 1 ? 1500 : 500); }
+  };
   timer = setTimeout(tick, 300);
 }
 $('rad-play').addEventListener('click', () => play(!timer));
-$('rad-range').addEventListener('input', e => { play(false); showFrame(+e.target.value); });
+$('rad-range').addEventListener('input', e => { play(false); mode === 'prev' ? showGrid(+e.target.value) : showFrame(+e.target.value); });
+
+/* ---------- Carte de prévision animée (5 jours) ----------
+   Grille de points autour du lieu, interrogée en une requête (Open-Meteo, meilleur mélange de modèles par zone),
+   puis interpolée et peinte sur un canevas au-dessus de la carte. */
+let mode = 'radar', fl = 'pr', G = null, gi = 0, gLayer = null, gLoading = false;
+const SCALES = {
+  pr: { stops: [[0.1, [120, 210, 230, 0.35]], [0.5, [79, 193, 198, 0.6]], [1.5, [59, 143, 232, 0.72]], [4, [59, 79, 216, 0.8]], [8, [247, 228, 99, 0.85]], [15, [240, 140, 60, 0.88]], [30, [232, 69, 44, 0.9]]], lbl: ['0,1', '1,5', '8', '30 mm/h'] },
+  sn: { stops: [[0.05, [230, 236, 255, 0.5]], [0.5, [200, 180, 255, 0.75]], [2, [160, 110, 250, 0.85]], [5, [120, 60, 220, 0.9]]] },
+  tp: { stops: [[-15, [59, 79, 216, 0.6]], [0, [79, 150, 230, 0.55]], [8, [79, 193, 198, 0.5]], [16, [160, 215, 120, 0.5]], [23, [247, 228, 99, 0.55]], [30, [240, 140, 60, 0.6]], [38, [232, 69, 44, 0.65]]], lbl: ['-15°', '0°', '16°', '38°'] },
+  ws: { stops: [[5, [79, 193, 198, 0]], [20, [79, 193, 198, 0.35]], [40, [247, 228, 99, 0.5]], [60, [240, 140, 60, 0.6]], [90, [232, 69, 44, 0.7]], [120, [160, 30, 90, 0.75]]], lbl: ['5', '40', '90', '120 km/h'] },
+  cc: { stops: [[10, [235, 240, 255, 0]], [50, [235, 240, 255, 0.35]], [100, [235, 240, 255, 0.72]]], lbl: ['10', '50', '100 %'] }
+};
+function sc(st, v) {
+  if (v == null || isNaN(v) || v < st[0][0]) return null;
+  for (let i = 1; i < st.length; i++) if (v <= st[i][0]) { const [a, ca] = st[i - 1], [b, cb] = st[i], f = (v - a) / (b - a); return ca.map((c, k) => c + (cb[k] - c) * f); }
+  return st.at(-1)[1];
+}
+function legend() {
+  const bar = $('leg-bar'), l = $('leg-l');
+  if (mode === 'radar') { bar.style.background = 'linear-gradient(90deg,#9be7ff,#3fa9f5,#1f5fd1,#f7e463,#e8452c)'; l.innerHTML = '<span>faible</span><span>forte</span>'; return; }
+  const s = SCALES[fl];
+  bar.style.background = `linear-gradient(90deg,${s.stops.map(([, c]) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0.45, c[3])})`).join(',')})`;
+  l.innerHTML = s.lbl.map(x => `<span>${x}</span>`).join('');
+}
+const GridLayer = (typeof L !== 'undefined') ? L.Layer.extend({
+  onAdd(m) { this._m = m; this._c = L.DomUtil.create('canvas', 'fcan'); this._c.style.position = 'absolute'; this._c.style.pointerEvents = 'none'; m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize', this.draw, this); this.draw(); },
+  onRemove(m) { m.off('moveend zoomend resize', this.draw, this); this._c.remove(); },
+  draw() {
+    const m = this._m, c = this._c, sz = m.getSize(), dpr = 1;
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
+    c.width = sz.x * dpr; c.height = sz.y * dpr; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
+    const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+    if (!G) return;
+    const step = 5, img = x.createImageData(sz.x, sz.y), px = img.data, T = G.T, t = gi;
+    const val = (arr, la, lo) => {
+      const fy = (la - G.la0) / G.dla, fx = (lo - G.lo0) / G.dlo;
+      if (fx < 0 || fy < 0 || fx > G.nx - 1 || fy > G.ny - 1) return null;
+      const i = Math.min(G.nx - 2, Math.floor(fx)), j = Math.min(G.ny - 2, Math.floor(fy)), u = fx - i, v = fy - j;
+      const g = (ii, jj) => arr[(jj * G.nx + ii) * T + t];
+      return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
+    };
+    for (let py = 0; py < sz.y; py += step) for (let pxx = 0; pxx < sz.x; pxx += step) {
+      const ll = m.containerPointToLatLng([pxx + step / 2, py + step / 2]);
+      let col = null;
+      if (fl === 'pr') {
+        const p = val(G.pr, ll.lat, ll.lng), s = val(G.sn, ll.lat, ll.lng);
+        col = s != null && s >= 0.05 && s * 0.7 >= p * 0.5 ? sc(SCALES.sn.stops, s) : sc(SCALES.pr.stops, p);
+      } else col = sc(SCALES[fl].stops, val(G[fl], ll.lat, ll.lng));
+      if (!col) continue;
+      const a = Math.round(col[3] * 255);
+      for (let yy = py; yy < Math.min(sz.y, py + step); yy++) for (let xx = pxx; xx < Math.min(sz.x, pxx + step); xx++) {
+        const o = (yy * sz.x + xx) * 4; px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = a;
+      }
+    }
+    x.putImageData(img, 0, 0);
+    // flèches de vent
+    if (fl === 'ws') {
+      x.strokeStyle = 'rgba(11,20,51,.85)'; x.fillStyle = 'rgba(11,20,51,.85)'; x.lineWidth = 2;
+      for (let py = 40; py < sz.y; py += 64) for (let pxx = 32; pxx < sz.x; pxx += 64) {
+        const ll = m.containerPointToLatLng([pxx, py]);
+        const fy = Math.round((ll.lat - G.la0) / G.dla), fx = Math.round((ll.lng - G.lo0) / G.dlo);
+        if (fx < 0 || fy < 0 || fx >= G.nx || fy >= G.ny) continue;
+        const k = (fy * G.nx + fx) * T + t, d = G.wd[k], s = val(G.ws, ll.lat, ll.lng);
+        if (d == null || s == null) continue;
+        const r = (d + 180) * Math.PI / 180, L2 = 10 + Math.min(14, s / 6);
+        const ex = pxx + Math.sin(r) * L2, ey = py - Math.cos(r) * L2;
+        x.beginPath(); x.moveTo(pxx - Math.sin(r) * L2, py + Math.cos(r) * L2); x.lineTo(ex, ey); x.stroke();
+        x.beginPath(); x.moveTo(ex, ey); x.lineTo(ex - Math.sin(r - 0.5) * 7, ey + Math.cos(r - 0.5) * 7); x.lineTo(ex - Math.sin(r + 0.5) * 7, ey + Math.cos(r + 0.5) * 7); x.fill();
+      }
+    }
+    // valeurs au lieu choisi
+    if (place) {
+      const p = m.latLngToContainerPoint([place.lat, place.lon]);
+      const v = fl === 'pr' ? val(G.pr, place.lat, place.lon) : val(G[fl], place.lat, place.lon);
+      if (v != null) {
+        const s = fl === 'pr' ? r1(v) + ' mm' : fl === 'tp' ? r0(v) + '°' : fl === 'ws' ? r0(v) + ' km/h' : r0(v) + ' %';
+        x.font = '700 13px "Red Hat Text",sans-serif'; const w = x.measureText(s).width + 14;
+        x.fillStyle = 'rgba(11,20,51,.92)'; x.beginPath(); x.roundRect(p.x + 10, p.y - 12, w, 24, 8); x.fill();
+        x.fillStyle = '#f7e463'; x.fillText(s, p.x + 17, p.y + 5);
+      }
+    }
+  }
+}) : null;
+async function loadGrid() {
+  if (gLoading || !place) return; gLoading = true;
+  $('rad-note').textContent = 'Calcul de la prévision sur la zone…';
+  const N = 12, span = 1.6;
+  const la0 = place.lat - span, lo0 = place.lon - span * 1.35, dla = 2 * span / (N - 1), dlo = 2 * span * 1.35 / (N - 1);
+  const lats = [], lons = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { lats.push((la0 + j * dla).toFixed(3)); lons.push((lo0 + i * dlo).toFixed(3)); }
+  try {
+    const r = await fetch(`${API}?latitude=${lats.join(',')}&longitude=${lons.join(',')}&hourly=precipitation,snowfall,temperature_2m,wind_speed_10m,wind_direction_10m,cloud_cover&forecast_days=10&timezone=auto`);
+    let j = await r.json(); if (!Array.isArray(j)) { if (j.error) throw new Error(j.reason); j = [j]; }
+    const times = j[0].hourly.time, T = times.length, n = j.length;
+    const mk = () => new Float32Array(n * T);
+    const g = { nx: N, ny: N, la0, lo0, dla, dlo, T, times, off: j[0].utc_offset_seconds || 0, pr: mk(), sn: mk(), tp: mk(), ws: mk(), wd: mk(), cc: mk(), c: [place.lat, place.lon] };
+    const keys = { pr: 'precipitation', sn: 'snowfall', tp: 'temperature_2m', ws: 'wind_speed_10m', wd: 'wind_direction_10m', cc: 'cloud_cover' };
+    j.forEach((loc, k) => { for (const [a, v] of Object.entries(keys)) { const arr = loc.hourly[v] || []; for (let tt = 0; tt < T; tt++) g[a][k * T + tt] = arr[tt] ?? NaN; } });
+    G = g;
+    const nk = new Date(Date.now() + G.off * 1000).toISOString().slice(0, 13);
+    gi = Math.max(0, times.findIndex(t => t.slice(0, 13) === nk));
+    const rr = $('rad-range'); rr.max = T - 1; rr.value = gi;
+    showGrid(gi);
+    $('rad-note').textContent = 'Prévision des modèles sur 10 jours · zone d’environ 350 km';
+  } catch (e) { $('rad-note').textContent = 'Prévision indisponible pour le moment.'; }
+  finally { gLoading = false; }
+}
+function showGrid(i) {
+  if (!G) return;
+  gi = Math.max(0, Math.min(G.T - 1, i));
+  $('rad-range').value = gi;
+  const t = G.times[gi], dt = dateOf(t);
+  $('rad-time').textContent = `${JOURS[dt.getDay()]} ${t.slice(11, 13)}h`;
+  if (gLayer) gLayer.draw();
+}
+function setMode(m) {
+  mode = m; play(false);
+  $('m-radar').setAttribute('aria-pressed', m === 'radar'); $('m-prev').setAttribute('aria-pressed', m === 'prev');
+  $('fl-sel').classList.toggle('hidden', m !== 'prev');
+  layers.forEach(l => l.setOpacity(0));
+  if (m === 'radar') {
+    if (gLayer) { map.removeLayer(gLayer); }
+    const rr = $('rad-range'); rr.max = Math.max(0, frames.length - 1); showFrame(frames.length - 1);
+    $('rad-note').textContent = frames.length ? `Radar observé · ${frames.length} images sur 2 h` : 'Radar observé';
+  } else {
+    if (!gLayer && GridLayer) gLayer = new GridLayer();
+    if (gLayer && !map.hasLayer(gLayer)) gLayer.addTo(map);
+    if (!G || Math.abs(G.c[0] - place.lat) > 0.3 || Math.abs(G.c[1] - place.lon) > 0.3) loadGrid(); else showGrid(gi);
+  }
+  legend();
+}
+$('m-radar').addEventListener('click', () => map && setMode('radar'));
+$('m-prev').addEventListener('click', () => map && setMode('prev'));
+$('fl-sel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fl = b.dataset.l; $('fl-sel').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); legend(); if (gLayer) gLayer.draw(); });
 
 /* ---------- Lieux ---------- */
 function setPlace(p) {
@@ -527,7 +668,7 @@ function setPlace(p) {
   favs = [p, ...favs.filter(f => Math.abs(f.lat - p.lat) > 0.01 || Math.abs(f.lon - p.lon) > 0.01)].slice(0, 12);
   LS.set('mm_favs', favs); renderFavs();
   show('prev'); load(false);
-  if (map) { map.setView([p.lat, p.lon], 8); setMark(); }
+  if (map) { map.setView([p.lat, p.lon], 8); setMark(); G = null; if (mode === 'prev') loadGrid(); }
 }
 function renderFavs() {
   $('favs').innerHTML = favs.length ? favs.map((f, i) => `<div style="display:flex;align-items:center"><button class="fav" data-i="${i}" style="flex:1"><div><b>${esc(f.name)}</b><div class="small mute">${esc(f.sub || '')}</div></div></button><button class="x" data-x="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></div>`).join('') : '<div class="mute small">Les lieux que vous consultez apparaîtront ici.</div>';
@@ -568,7 +709,7 @@ $('lieu-btn').addEventListener('click', () => { show('lieux'); setTimeout(() => 
 function show(v) {
   ['prev', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (v === 'radar') setTimeout(initMap, 30); else play(false);
+  if (v === 'radar') { $('v-radar').style.top = document.querySelector('header').offsetHeight + 'px'; setTimeout(initMap, 30); } else play(false);
   scrollTo(0, 0);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });

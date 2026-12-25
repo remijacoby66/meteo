@@ -162,8 +162,15 @@ header .wrap{display:flex;align-items:center;gap:10px}
 #rad-play svg{width:20px;height:20px}
 #rad-range{flex:1;accent-color:var(--acc);height:44px}
 #rad-time{font-family:'Red Hat Display';font-weight:800;font-size:18px;width:56px;text-align:right}
-#rad-leg{position:absolute;top:10px;left:10px;z-index:600;background:rgba(11,20,51,.92);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px}
-#rad-leg .bar{height:8px;width:150px;border-radius:4px;margin:4px 0}
+#rad-top{position:absolute;top:10px;left:10px;right:64px;z-index:600;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+#rad-top>*{pointer-events:auto}
+.seg{display:flex;background:rgba(11,20,51,.92);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{padding:0 12px;min-height:38px;border-radius:9px;font-size:14px;font-weight:700;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#0b1433}
+#rad-leg{background:rgba(11,20,51,.92);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;max-width:240px}
+#rad-leg .bar{height:8px;width:200px;max-width:100%;border-radius:4px}
+.leg-l{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin:2px 0 4px}
+#rad-time{width:auto;min-width:56px;white-space:nowrap}
 .leaflet-container{font:12px 'Red Hat Text',sans-serif}
 .leaflet-control-attribution{background:rgba(11,20,51,.8)!important;color:var(--mute)!important}
 .leaflet-control-attribution a{color:var(--ink)!important}
@@ -176,10 +183,10 @@ header .wrap{display:flex;align-items:center;gap:10px}
 </style>
 <section id="v-radar" class="hidden">
   <div id="map"></div>
-  <div id="rad-leg">
-    <div>Pluie</div><div class="bar" style="background:linear-gradient(90deg,#88ddee,#0099cc,#0077aa,#005588,#ffee00,#ffaa00,#ff4400,#c10000)"></div>
-    <div>Neige</div><div class="bar" style="background:linear-gradient(90deg,#d6e6ff,#a6c8ff,#7aa6ff,#5282ff)"></div>
-    <div class="mute" id="rad-note">Radar observé, 2 dernières heures</div>
+  <div id="rad-top">
+    <div class="seg" role="tablist"><button id="m-radar" aria-pressed="true">Radar 2 h</button><button id="m-prev" aria-pressed="false">Prévision 10 j</button></div>
+    <div class="seg hidden" id="fl-sel"><button data-l="pr" aria-pressed="true">Pluie</button><button data-l="tp" aria-pressed="false">Temp.</button><button data-l="ws" aria-pressed="false">Vent</button><button data-l="cc" aria-pressed="false">Nuages</button></div>
+    <div id="rad-leg"><div class="bar" id="leg-bar"></div><div class="leg-l" id="leg-l"></div><div class="mute" id="rad-note">Radar observé, 2 dernières heures</div></div>
   </div>
   <div id="rad-ctl">
     <button id="rad-play" aria-label="Lecture"></button>
