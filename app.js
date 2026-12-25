@@ -96,7 +96,7 @@ function mmBadge(pr, sn, big) {
 
 /* ---------- Icônes ---------- */
 const SUN = '<circle cx="32" cy="28" r="10" fill="#f7e463"/><g stroke="#f7e463" stroke-width="3" stroke-linecap="round"><path d="M32 8v5M32 43v5M12 28h5M47 28h5M18 14l3.5 3.5M42.5 38.5 46 42M18 42l3.5-3.5M42.5 17.5 46 14"/></g>';
-const MOON = '<circle cx="32" cy="30" r="22" fill="#f3d27a" opacity=".16"/><path d="M38 12a16 16 0 1 0 12 26A13 13 0 0 1 38 12z" fill="#f6e3a6"/><path d="M38 12a16 16 0 1 0 12 26A13 13 0 0 1 38 12z" fill="none" stroke="#e9c46a" stroke-width="1.5"/><circle cx="48" cy="14" r="1.4" fill="#fff"/><circle cx="54" cy="24" r="1" fill="#fff"/>';
+const MOON = '<path d="M38 12a16 16 0 1 0 12 26A13 13 0 0 1 38 12z" fill="#f6e3a6"/><path d="M38 12a16 16 0 1 0 12 26A13 13 0 0 1 38 12z" fill="none" stroke="#e9c46a" stroke-width="1.5"/><circle cx="48" cy="14" r="1.4" fill="#fff"/><circle cx="54" cy="24" r="1" fill="#fff"/>';
 const CLOUD = (y = 0, c = '#eef2ff') => `<path transform="translate(0 ${y})" d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 3A8.5 8.5 0 0 0 20 50z" fill="${c}" stroke="#7f9cc8" stroke-width="1.4" opacity=".96"/>`;
 const DROPS = (n, c = '#4fc1c6') => `<g stroke="${c}" stroke-width="3" stroke-linecap="round">${[22, 32, 42].slice(0, n).map(x => `<path d="M${x} 54l-3 7"/>`).join('')}</g>`;
 const FLAKES = '<g fill="#eef2ff">' + [22, 32, 42].map((x, i) => `<circle cx="${x - 2}" cy="${57 + (i % 2) * 3}" r="2.6"/>`).join('') + '</g>';
