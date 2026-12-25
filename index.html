@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Météo Mix</title>
+<meta name="description" content="Prévisions météo qui croisent les meilleurs modèles (AROME, ARPEGE, ECMWF, ICON, UKMO, GFS), avec indice de confiance et radar de pluie et de neige.">
+<meta name="theme-color" content="#0b1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Météo Mix">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0b1433;--bg2:#121d45;--card:#16224f;--line:#26336a;--ink:#eef2ff;--mute:#9aa6d6;--cold:#3b4fd8;--cool:#4fc1c6;--warm:#f7e463;--hot:#e8452c;--acc:#f7e463;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 'Red Hat Text',system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3,.disp{font-family:'Red Hat Display',system-ui,sans-serif;margin:0;line-height:1.1}
+h2{font-size:19px;font-weight:800;margin:0 0 12px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:14px 0}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:500;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:10px}
+#lieu-btn{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-height:44px}
+#lieu-nom{font-family:'Red Hat Display';font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lieu-sub{font-size:13px;color:var(--mute)}
+.ibtn{width:44px;height:44px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.ibtn svg{width:22px;height:22px}
+</style>
+<header><div class="wrap">
+  <button id="lieu-btn" aria-label="Changer de lieu">
+    <div><div id="lieu-nom">Météo Mix</div><div id="lieu-sub">Choisissez un lieu</div></div>
+  </button>
+  <button class="ibtn" id="btn-share" aria-label="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+  <button class="ibtn" id="btn-gps" aria-label="Ma position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="ibtn" id="btn-refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+</div></header>
+
+<!-- ===== PRÉVISIONS ===== -->
+<style>
+#hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:22px 0 6px}
+#hero-t{font-family:'Red Hat Display';font-weight:800;font-size:88px;line-height:.95;letter-spacing:-.03em}
+#hero-ic svg{width:120px;height:120px}
+#hero-desc{font-family:'Red Hat Display';font-weight:700;font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip svg{width:16px;height:16px}
+.conf{display:flex;align-items:center;gap:12px}
+.conf-bar{flex:1;height:10px;border-radius:5px;background:var(--bg);overflow:hidden}
+.conf-bar i{display:block;height:100%;border-radius:5px}
+#nowcast-bars{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:10px}
+#nowcast-bars i{flex:1;background:var(--cool);border-radius:3px 3px 0 0;min-height:2px}
+.nc-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.hours{display:flex;gap:6px;padding-bottom:4px}
+.hr{flex:none;width:64px;text-align:center;padding:10px 0;border-radius:16px;background:var(--bg2);border:1px solid var(--line)}
+.hr.now{border-color:var(--acc)}
+.hr .h{font-size:13px;color:var(--mute)}
+.hr svg.ic{width:34px;height:34px;display:block;margin:4px auto}
+.hr .t{font-family:'Red Hat Display';font-weight:800;font-size:18px}
+.hr .p{font-size:12px;color:var(--cool);min-height:18px}
+.hr .w{font-size:12px;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:2px}
+.hr .w svg{width:12px;height:12px}
+#chart{width:100%;height:190px;display:block}
+.days{display:grid;gap:2px}
+.day{display:grid;grid-template-columns:72px 40px minmax(0,1fr) 54px;align-items:center;gap:10px;padding:10px 6px;border-radius:14px;text-align:left;width:100%;min-height:56px}
+.day:hover{background:var(--bg2)}
+.day .dn{font-weight:700}
+.day .dn small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.day svg.ic{width:38px;height:38px}
+.rng{display:flex;align-items:center;gap:8px;font-size:15px}
+.rng b{width:34px;text-align:right;font-family:'Red Hat Display'}
+.rng .lo{color:var(--mute);font-weight:500}
+.rng .tr{flex:1;height:6px;border-radius:3px;background:var(--bg);position:relative}
+.rng .tr i{position:absolute;top:0;bottom:0;border-radius:3px}
+.day .pp{font-size:12px;color:var(--cool);text-align:right;line-height:1.3}
+.day .pp .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:4px}
+#err{background:#4a1a2a;border-color:#8a2a3a}
+#alerts{display:grid;gap:8px;margin:14px 0}
+.alert{display:flex;flex-direction:column;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--c) 18%,var(--card));border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.alert b{font-family:'Red Hat Display';font-size:17px;color:var(--c)}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.tile .v{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1.15}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--acc);color:#0b1433;font-weight:700;padding:10px 16px;border-radius:999px;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-band{background:linear-gradient(180deg,#1b2a6b 0%,var(--bg) 100%);margin:0 -16px;padding:0 16px}
+</style>
+<main id="v-prev" class="wrap">
+  <div id="err" class="card hidden"></div>
+  <div class="hero-band"><section id="hero" aria-live="polite">
+    <div>
+      <div id="hero-t">--°</div>
+      <div id="hero-desc">Chargement…</div>
+      <div id="hero-ress" class="mute"></div>
+    </div>
+    <div id="hero-ic"></div>
+    <div class="chips" id="hero-chips" style="grid-column:1/-1"></div>
+  </section></div>
+
+  <div id="alerts" class="hidden"></div>
+
+  <div class="card">
+    <div class="conf"><div><h2 style="margin:0">Confiance</h2><div class="small mute" id="conf-txt">Accord entre les modèles</div></div><div class="conf-bar"><i id="conf-i" style="width:0"></i></div><b id="conf-v" class="disp" style="font-size:22px">–</b></div>
+  </div>
+
+  <div class="card" id="nc-card">
+    <h2 id="nc-title">Pluie dans l'heure</h2>
+    <div class="small mute" id="nc-txt"></div>
+    <div id="nowcast-bars"></div>
+    <div class="nc-axis" id="nc-axis"></div>
+  </div>
+
+  <div class="card">
+    <h2>Prochaines 48 heures</h2>
+    <div class="scroll"><div class="hours" id="hours"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Température et pluie, modèle par modèle</h2>
+    <div class="small mute" style="margin-bottom:6px">Trait jaune : le mélange. Zone bleutée : l'écart entre les modèles. Barres : pluie prévue.</div>
+    <svg id="chart" role="img" aria-label="Courbe de température sur 48 heures"></svg>
+  </div>
+
+  <div class="card">
+    <h2>Les détails</h2>
+    <div id="tiles"></div>
+  </div>
+
+  <div class="card">
+    <h2>10 jours</h2>
+    <div class="days" id="days"></div>
+    <div class="small mute" style="margin-top:8px">Touchez un jour pour comparer les modèles.</div>
+  </div>
+
+  <div class="card small mute" id="sources"></div>
+</main>
+
+<!-- ===== RADAR ===== -->
+<style>
+#v-radar{position:fixed;inset:0;top:calc(65px + env(safe-area-inset-top));bottom:calc(64px + env(safe-area-inset-bottom));z-index:1}
+#map{position:absolute;inset:0;background:#0b1433}
+#rad-ctl{position:absolute;left:10px;right:10px;bottom:10px;z-index:600;background:rgba(11,20,51,.92);border:1px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;align-items:center;gap:12px}
+#rad-play{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#0b1433;display:grid;place-items:center;flex:none}
+#rad-play svg{width:20px;height:20px}
+#rad-range{flex:1;accent-color:var(--acc);height:44px}
+#rad-time{font-family:'Red Hat Display';font-weight:800;font-size:18px;width:56px;text-align:right}
+#rad-leg{position:absolute;top:10px;left:10px;z-index:600;background:rgba(11,20,51,.92);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px}
+#rad-leg .bar{height:8px;width:150px;border-radius:4px;margin:4px 0}
+.leaflet-container{font:12px 'Red Hat Text',sans-serif}
+.leaflet-control-attribution{background:rgba(11,20,51,.8)!important;color:var(--mute)!important}
+.leaflet-control-attribution a{color:var(--ink)!important}
+.shade{mix-blend-mode:multiply}
+.leaflet-control-layers{background:#16224f!important;color:#eef2ff!important;border:1px solid #26336a!important;border-radius:12px!important}
+.leaflet-control-layers-toggle{width:44px!important;height:44px!important;background-image:none!important;position:relative}
+.leaflet-control-layers-toggle::after{content:'Fond';position:absolute;inset:0;display:grid;place-items:center;font:700 12px 'Red Hat Text';color:#eef2ff}
+.leaflet-control-layers label{font-size:15px;padding:6px 2px}
+.leaflet-bar a{background:#16224f!important;color:#eef2ff!important;border-color:#26336a!important}
+</style>
+<section id="v-radar" class="hidden">
+  <div id="map"></div>
+  <div id="rad-leg">
+    <div>Pluie</div><div class="bar" style="background:linear-gradient(90deg,#88ddee,#0099cc,#0077aa,#005588,#ffee00,#ffaa00,#ff4400,#c10000)"></div>
+    <div>Neige</div><div class="bar" style="background:linear-gradient(90deg,#d6e6ff,#a6c8ff,#7aa6ff,#5282ff)"></div>
+    <div class="mute" id="rad-note">Radar observé, 2 dernières heures</div>
+  </div>
+  <div id="rad-ctl">
+    <button id="rad-play" aria-label="Lecture"></button>
+    <input id="rad-range" type="range" min="0" max="0" value="0" aria-label="Moment du radar">
+    <div id="rad-time">--:--</div>
+  </div>
+</section>
+
+<!-- ===== LIEUX ===== -->
+<style>
+#v-lieux .search{display:flex;gap:8px}
+#q{flex:1;font:16px 'Red Hat Text';color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:0 14px;min-height:48px}
+.res,.fav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 10px;border-radius:14px;min-height:52px}
+.res:hover,.fav:hover{background:var(--bg2)}
+.fav .x{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
+</style>
+<main id="v-lieux" class="wrap hidden">
+  <div class="card">
+    <h2>Chercher un lieu</h2>
+    <form class="search" id="f-q"><input id="q" type="search" placeholder="Ville, village, station…" autocomplete="off" enterkeyhint="search"><button class="ibtn" type="submit" aria-label="Chercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></form>
+    <div id="res"></div>
+  </div>
+  <div class="card">
+    <h2>Mes lieux</h2>
+    <div id="favs"></div>
+  </div>
+</main>
+
+<!-- ===== DÉTAIL JOUR ===== -->
+<style>
+#sheet{position:fixed;inset:0;z-index:2000;background:rgba(5,10,28,.7);display:flex;align-items:flex-end;justify-content:center}
+#sheet .in{background:var(--bg);border:1px solid var(--line);border-radius:24px 24px 0 0;width:100%;max-width:760px;max-height:88vh;overflow:auto;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.name small{display:block;color:var(--mute);font-size:12px}
+tr.mix td{color:var(--acc);font-weight:700}
+</style>
+<div id="sheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="in">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><h2 id="sh-t" style="margin:0;flex:1">Jour</h2><button class="ibtn" id="sh-x" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="sh-body"></div>
+</div></div>
+
+<!-- ===== NAVIGATION ===== -->
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1500;background:var(--bg2);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:12px;color:var(--mute);min-height:60px}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--acc)}
+</style>
+<nav>
+  <button data-v="prev" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M2 9H1M4 4l1 1M17 9h-1M14 4l-1 1M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3 3 0 0 0 8 20z"/></svg>Prévisions</button>
+  <button data-v="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Radar</button>
+  <button data-v="lieux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Lieux</button>
+</nav>
+
+<div id="toast" class="hidden" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
