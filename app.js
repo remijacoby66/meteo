@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.6';
+const VERSION = '3.7';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -760,8 +760,8 @@ let mode = 'radar', fl = 'pr', G = null, gLayer = null, gLoading = false, cur = 
 const SPANS = { h8: 8, d4: 96 };
 const SPEED = { radar: 1.6, h8: 1.4, d4: 9 }; // unités par seconde (images ou heures)
 const SCALES = {
-  pr: { stops: [[0.08, [130, 215, 235, 0]], [0.2, [120, 210, 230, 0.45]], [0.6, [79, 193, 198, 0.65]], [1.5, [59, 143, 232, 0.75]], [4, [59, 79, 216, 0.82]], [8, [247, 228, 99, 0.85]], [15, [240, 140, 60, 0.88]], [30, [232, 69, 44, 0.9]]], lbl: ['faible', '1,5', '8', '30 mm/h'] },
-  sn: { stops: [[0.03, [235, 240, 255, 0]], [0.1, [230, 236, 255, 0.55]], [0.5, [200, 180, 255, 0.78]], [2, [160, 110, 250, 0.86]], [5, [120, 60, 220, 0.9]]] },
+  pr: { stops: [[0.06, [110, 205, 255, 0]], [0.1, [110, 205, 255, 0.62]], [0.5, [0, 150, 255, 0.78]], [1, [0, 200, 120, 0.84]], [2.5, [255, 225, 0, 0.88]], [5, [255, 140, 0, 0.9]], [10, [240, 30, 30, 0.93]], [20, [200, 0, 200, 0.95]]], lbl: ['0,1', '1', '5', '20 mm/h'] },
+  sn: { stops: [[0.02, [255, 255, 255, 0]], [0.05, [255, 255, 255, 0.72]], [0.5, [200, 170, 255, 0.86]], [2, [150, 90, 255, 0.92]], [5, [110, 40, 230, 0.95]]] },
   tp: { stops: [[-15, [59, 79, 216, 0.6]], [0, [79, 150, 230, 0.55]], [8, [79, 193, 198, 0.5]], [16, [160, 215, 120, 0.5]], [23, [247, 228, 99, 0.55]], [30, [240, 140, 60, 0.6]], [38, [232, 69, 44, 0.65]]], lbl: ['-15°', '0°', '16°', '38°'] },
   ws: { stops: [[5, [79, 193, 198, 0]], [20, [79, 193, 198, 0.35]], [40, [247, 228, 99, 0.5]], [60, [240, 140, 60, 0.6]], [90, [232, 69, 44, 0.7]], [120, [160, 30, 90, 0.75]]], lbl: ['5', '40', '90', '120 km/h'] },
   cc: { stops: [[10, [235, 240, 255, 0]], [50, [235, 240, 255, 0.35]], [100, [235, 240, 255, 0.72]]], lbl: ['10', '50', '100 %'] }
@@ -773,7 +773,8 @@ function sc(st, v) {
 }
 function legend() {
   const bar = $('leg-bar'), l = $('leg-l');
-  if (mode === 'radar') { bar.style.background = 'linear-gradient(90deg,#9be7ff,#3fa9f5,#1f5fd1,#f7e463,#e8452c)'; l.innerHTML = '<span>pluie faible</span><span>forte</span>'; return; }
+  if (mode === 'radar') { bar.style.background = 'linear-gradient(90deg,#7fd8ff,#1f8bff,#0b3fd6,#ffe100,#ff3b1f)'; l.innerHTML = '<span>pluie faible</span><span>forte</span>'; return; }
+  if (fl === 'pr') { bar.style.background = 'linear-gradient(90deg,#6ecdff,#0096ff,#00c878,#ffe100,#ff8c00,#f01e1e,#c800c8)'; l.innerHTML = '<span>0,1</span><span>1</span><span>5</span><span>20 mm/h</span><span style="color:#fff">neige ✱</span>'; return; }
   const s = SCALES[fl];
   bar.style.background = `linear-gradient(90deg,${s.stops.map(([, c]) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0.5, c[3])})`).join(',')})`;
   l.innerHTML = s.lbl.map(x => `<span>${x}</span>`).join('');
@@ -874,7 +875,7 @@ function showT(v) {
   if (mode === 'radar') {
     if (!frames.length) return;
     const k = Math.round(cur);
-    layers.forEach((l, i) => l.setOpacity(i === k ? 0.82 : 0));
+    layers.forEach((l, i) => l.setOpacity(i === k ? 0.95 : 0));
     $('rad-time').textContent = new Date(frames[k].time * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     return;
   }

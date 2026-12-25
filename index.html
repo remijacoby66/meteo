@@ -313,7 +313,8 @@ img.ic{object-fit:contain}
 #rad-leg .bar{height:6px;border-radius:3px}
 .leg-l{display:flex;justify-content:space-between;color:var(--mute);margin:2px 0 1px}
 #rad-note{font-size:11px}
-.rad{transition:opacity .35s}
+.rad{transition:opacity .35s;filter:saturate(2.2) contrast(1.25) brightness(1.05)}
+.fcan{filter:saturate(1.15)}
 body.map-on #cities{display:none}
 body.map-on #cities+*{}
 .leaflet-container{font:12px 'Red Hat Text',sans-serif}
@@ -401,6 +402,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=3.6"></script>
+<script src="app.js?v=3.7"></script>
 </body>
 </html>
