@@ -54,7 +54,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 </svg></div><canvas id="fx" aria-hidden="true"></canvas>
 
 <style>
-header{position:sticky;top:0;z-index:500;background:linear-gradient(180deg,rgba(6,12,32,.62),rgba(8,16,40,.34));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
+header{transition:transform .32s cubic-bezier(.2,.8,.2,1);will-change:transform;position:sticky;top:0;z-index:500;background:linear-gradient(180deg,rgba(6,12,32,.62),rgba(8,16,40,.34));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:10px}
 #lieu-btn{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-height:44px}
 #lieu-nom{font-family:'Red Hat Display';font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -162,19 +162,49 @@ img.ic{object-fit:contain}
 #err{background:#4a1a2a;border-color:#8a2a3a}
 #alerts{display:grid;gap:8px;margin:14px 0}
 .alert{display:flex;flex-direction:column;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--c) 18%,var(--card));border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
-.alert b{font-family:'Red Hat Display';font-size:17px;color:var(--c)}
+.alert b{font-family:'Red Hat Display';font-size:18px;color:var(--c);text-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
 #tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tile{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
 .tile .v{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1.15}
 #toast button{color:inherit}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--acc);color:#0b1433;font-weight:700;padding:10px 16px;border-radius:999px;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hero-band{margin:0 -16px;padding:0 16px;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+.hero-band{margin:0 -16px;padding:0 16px}
+#hero{display:flex!important;align-items:center;gap:6px;padding:16px 0 4px!important;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+#hero .hn{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+#hero-t{font-size:64px!important}
+#hero-desc{font-size:19px!important}
+#hero-ress{font-size:14px}
+#hero-ic .ic{width:96px!important;height:96px!important}
+.brief{margin-top:8px}
+.brief-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.brief-h h2{margin:0}
+.cpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.cpill b{font:700 12px 'Red Hat Text',sans-serif!important;white-space:nowrap}
+.cpill i{width:8px;height:8px;border-radius:50%;display:block}
+#brief{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}
+#brief li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;font-size:16px;line-height:1.4}
+#brief li img,#brief li svg{width:30px;height:30px}
+#brief li b{color:var(--acc);font-weight:800}
+#brief li b.ok{color:#7dffb0}#brief li b.rn{color:#5fe3ff}#brief li b.sn{color:#fff;text-shadow:0 0 12px rgba(190,170,255,.9)}
+#brief li b.wd{color:#ffb347}#brief li b.gl{color:#9fd8ff;background:rgba(159,216,255,.16);padding:0 6px;border-radius:6px}#brief li b.st{color:#ff6b6b}
+.per-seg{margin-bottom:12px;width:max-content}
+#periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pe{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:10px 4px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.pe.past{opacity:.45}
+.pe-n{font-weight:800;font-size:13px}
+.pe .ic{width:44px;height:44px}
+.pe-t{font-family:'Red Hat Display';font-weight:800;font-size:19px;line-height:1.05}
+.pe-t small{display:block;font:600 11px 'Red Hat Text';color:var(--mute)}
+.pe .mm{font-size:11px;padding:1px 6px}.pe .mm svg{width:9px;height:9px}
+.pe-w{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:3px}.pe-w svg{width:10px;height:10px;color:var(--ink)}
 #hero-t{background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.78));-webkit-background-clip:text;background-clip:text;color:transparent}
 #hero{animation:rise .7s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 #hero-ic .ic{filter:drop-shadow(0 8px 24px rgba(0,0,0,.25));animation:float 6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-6px)}}
 </style>
 <style>
-#rubs{position:sticky;top:var(--hh,66px);z-index:400;background:rgba(8,16,40,.30);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--line)}
+body.hdr-hide header{transform:translateY(-100%)}
+body.hdr-hide #rubs{top:0}
+body.hdr-hide .hgrp{top:0}
+#rubs{transition:top .32s cubic-bezier(.2,.8,.2,1);position:sticky;top:var(--hh,66px);z-index:400;background:rgba(8,16,40,.30);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--line)}
 #rubs .scroll{display:flex;gap:8px}
 #rubs a{flex:none;padding:0 14px;min-height:38px;display:inline-flex;align-items:center;border-radius:999px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700}
 #rubs a.on{background:var(--acc);color:#0b1433;border-color:var(--acc)}
@@ -186,53 +216,60 @@ img.ic{object-fit:contain}
 </style>
 <main id="v-prev" class="wrap">
   <div id="rubs"><div class="scroll">
-    <a href="#r-now" class="on">Maintenant</a><a href="#r-pluie">Pluie</a><a href="#r-48">48 heures</a><a href="#r-courbe">Courbes</a><a href="#r-det">Détails</a>
+    <a href="#r-now" class="on">Résumé</a><a href="#r-per">Aujourd'hui · Demain</a><a href="#r-48">12 heures</a><a href="#r-det">Détails</a><a href="#r-courbe">Courbes</a>
   </div></div>
   <div id="err" class="card hidden"></div>
-  <div class="hero-band sec" id="r-now"><section id="hero" aria-live="polite">
-    <div>
-      <div id="hero-t">--°</div>
-      <div id="hero-desc">Chargement…</div>
-      <div id="hero-ress" class="mute"></div>
+
+  <div class="sec" id="r-now">
+    <section id="hero" aria-live="polite">
+      <div id="hero-ic"></div>
+      <div class="hn">
+        <div id="hero-t">--°</div>
+        <div><div id="hero-desc">Chargement…</div><div id="hero-ress" class="mute"></div></div>
+      </div>
+    </section>
+    <div class="card brief">
+      <div class="brief-h"><h2>En bref</h2><span class="cpill"><i id="conf-i"></i><b id="conf-v">–</b></span></div>
+      <ul id="brief"></ul>
+      <div class="small mute" id="conf-txt"></div>
     </div>
-    <div id="hero-ic"></div>
-    <div class="chips" id="hero-chips" style="grid-column:1/-1"></div>
-  </section></div>
+  </div>
 
   <div id="alerts" class="hidden"></div>
 
-  <div class="card">
-    <div class="conf"><div><h2 style="margin:0">Confiance</h2><div class="small mute" id="conf-txt">Accord entre les modèles</div></div><b id="conf-v" class="disp">–</b><div class="conf-bar"><i id="conf-i" style="width:0"></i></div></div>
-  </div>
-
-  <div class="card sec" id="nc-card"><span id="r-pluie" class="sec"></span>
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><h2 id="nc-title">Pluie dans l'heure</h2></div>
+  <div class="card hidden" id="nc-card">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><h2 id="nc-title">Pluie dans les 2 heures</h2></div>
     <div class="small mute" id="nc-txt"></div>
     <div id="nowcast-bars"></div>
     <div class="nc-axis" id="nc-axis"></div>
   </div>
 
-  <div class="card sec" id="r-48">
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Prochaines 48 heures</h2></div>
-    <div class="scroll"><div class="hours" id="hours"></div></div>
+  <div class="card sec" id="r-per">
+    <div class="seg per-seg" id="per-sel"><button data-p="0" aria-pressed="true">Aujourd'hui</button><button data-p="1" aria-pressed="false">Demain</button></div>
+    <div id="periods"></div>
   </div>
 
-  <div class="card sec" id="r-courbe">
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 4 8-9"/></svg><h2>Température et pluie</h2></div>
-    <div class="small mute" style="margin-bottom:6px">Trait jaune : le mélange. Zone bleutée : l'écart entre les modèles. Barres : pluie prévue.</div>
-    <svg id="chart" role="img" aria-label="Courbe de température sur 48 heures"></svg>
+  <div class="card sec" id="r-48">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Les 12 prochaines heures</h2></div>
+    <div class="band scroll"><div class="hcs" id="hours"></div></div>
   </div>
 
   <div class="card sec" id="r-det">
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l6-10 4 6 2-3 4 7z"/><circle cx="17" cy="6" r="2"/></svg><h2>Les détails</h2></div>
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l6-10 4 6 2-3 4 7z"/><circle cx="17" cy="6" r="2"/></svg><h2>En ce moment</h2></div>
     <div id="tiles"></div>
   </div>
 
+  <div class="card sec" id="r-courbe">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 4 8-9"/></svg><h2>Température et pluie sur 48 h</h2></div>
+    <div class="small mute" style="margin-bottom:6px">Trait jaune : le mélange. Zone bleutée : l'écart entre les modèles. Barres : pluie prévue.</div>
+    <svg id="chart" role="img" aria-label="Courbe de température sur 48 heures"></svg>
+  </div>
+  <div id="hero-chips" class="hidden"></div>
 </main>
 
 <!-- ===== HEURES ===== -->
 <style>
-.hgrp{position:sticky;top:var(--hh,66px);z-index:5;padding:12px 4px 8px;font-family:'Red Hat Display';font-weight:800;font-size:17px;background:rgba(8,16,40,.0)}
+.hgrp{transition:top .32s cubic-bezier(.2,.8,.2,1);position:sticky;top:var(--hh,66px);z-index:5;padding:12px 4px 8px;font-family:'Red Hat Display';font-weight:800;font-size:17px;background:rgba(8,16,40,.0)}
 .hgrp span{background:rgba(9,17,44,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
 .hrow{display:grid;grid-template-columns:46px 40px 58px minmax(0,1fr) 74px;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .hrow:last-child{border-bottom:0}
@@ -410,6 +447,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=4.0"></script>
+<script src="app.js?v=4.2"></script>
 </body>
 </html>

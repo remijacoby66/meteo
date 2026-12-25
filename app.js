@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.0';
+const VERSION = '4.2';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -387,6 +387,7 @@ function render(pack) {
 
   // Héros
   $('hero-t').textContent = r0(cur.temp) + '°';
+  $('hero-t').style.backgroundImage = `linear-gradient(180deg,#fff 0%,${tColor(cur.temp)} 120%)`;
   LS.set(sumKey(place), { t: r0(cur.temp), k: isNight(cur.t, today) && (cur.kind === 'clear' || cur.kind === 'partly') ? cur.kind : cur.kind });
   renderCities();
   $('hero-ic').innerHTML = ic(cur.kind, isNight(cur.t, today));
@@ -412,9 +413,11 @@ function render(pack) {
   const sdT = wmean(next24.map(o => [o.tsd, 1])) || 0;
   const probs = next24.map(o => o.prob), pmax = Math.max(...probs);
   const cf = confidence(sdT, pmax, pr24, wmean(next24.map(o => [o.wgMax - o.wg, 1])) || 0, cur.n);
-  $('conf-i').style.width = cf + '%'; $('conf-i').style.background = confCol(cf);
-  $('conf-v').textContent = confLbl(cf);
-  $('conf-txt').textContent = `${cur.n} modèles · écart moyen ${r1(sdT)} °C entre eux` + (pmax > 0.2 && pmax < 0.8 ? ' · ils hésitent sur la pluie' : '');
+  $('conf-i').style.background = confCol(cf);
+  $('conf-v').textContent = 'Confiance ' + confLbl(cf).toLowerCase();
+  $('conf-txt').textContent = `Mélange de ${cur.n} modèles · écart moyen ${r1(sdT)} °C entre eux` + (pmax > 0.2 && pmax < 0.8 ? ' · ils hésitent sur la pluie' : '');
+  renderBrief(i0, today, dayOf);
+  renderPeriods(perSel, i0, dayOf);
 
   setSky(cur, today);
   renderHours(i0, dayOf);
@@ -423,13 +426,9 @@ function render(pack) {
   renderAlerts(i0);
   renderDetails(pack.base, cur, today, i0);
 
-  // 48 h
+  // 12 h
   const hrs = H.slice(i0, i0 + 48);
-  $('hours').innerHTML = hrs.map((o, k) => `<div class="hr${k ? '' : ' now'}">
-    <div class="h">${k ? hh(o.t) : 'Maint.'}</div>${ic(o.kind, isNight(o.t, dayOf(o.t)))}
-    <div class="t">${r0(o.temp)}°</div>
-    <div class="p">${o.snow >= 0.05 && o.temp < 1.5 ? `<b class="snw">${r1(o.snow)} cm</b>` : o.pr >= 0.1 ? `<b>${r1(o.pr)} mm</b>` : o.prob >= 0.2 ? Math.round(o.prob * 100) + ' %' : ''}</div>
-    <div class="w">${ARROW(o.wd)}${r0(o.ws)}</div></div>`).join('');
+  $('hours').innerHTML = H.slice(i0, i0 + 13).map((o, k) => hourCard(o, k === 0, isNight(o.t, dayOf(o.t)))).join('');
   drawChart(hrs);
 
   // 10 jours
@@ -473,6 +472,7 @@ function renderNowcast() {
   let s = nc.time.findIndex(t => t > now); s = Math.max(0, s - 1);
   const sl = nc.time.slice(s, s + 8).map((t, k) => ({ t, pr: nc.pr[s + k] || 0, sn: nc.sn[s + k] || 0 }));
   if (!sl.length) { card.classList.add('hidden'); return; }
+  if (!sl.some(o => o.pr >= 0.05 || o.sn > 0)) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   const mx = Math.max(0.4, ...sl.map(o => o.pr));
   $('nowcast-bars').innerHTML = sl.map(o => `<i title="${o.t.slice(11, 16)} : ${r1(o.pr)} mm" style="height:${Math.max(3, o.pr / mx * 100)}%;${o.sn > 0 ? 'background:#eef2ff' : o.pr < 0.05 ? 'background:var(--line)' : ''}"></i>`).join('');
@@ -484,6 +484,64 @@ function renderNowcast() {
     ? `${first.sn > 0 ? 'Neige' : 'Pluie'} ${first === sl[0] ? 'en cours' : 'vers ' + first.t.slice(11, 16)} · ${r1(tot)} mm au total · source ${nc.src}`
     : `Pas de précipitations prévues · source ${nc.src}`;
 }
+
+/* ---------- En bref : la journée en quelques phrases ---------- */
+const isTramontaneZone = p => p && p.lat > 42.2 && p.lat < 43.4 && p.lon > 1.7 && p.lon < 3.4;
+function renderBrief(i0, today, dayOf) {
+  const H = D.H, nx = H.slice(i0, i0 + 24), out = [];
+  const hr = o => o.t.slice(11, 13) + ' h';
+  const wetH = o => (o.pr >= 0.2 && o.prob >= 0.4) || o.snow >= 0.1;
+  const first = nx.findIndex(wetH);
+  if (first < 0) out.push(['soleil-nuage', nx.some(o => o.pr >= 0.1) ? 'Quelques gouttes possibles, mais <b class="ok">pas de vraie pluie</b> d’ici 24 h.' : '<b class="ok">Pas de pluie</b> prévue dans les 24 prochaines heures.']);
+  else {
+    let end = first; while (end + 1 < nx.length && wetH(nx[end + 1])) end++;
+    const seg = nx.slice(first, end + 1), tot = seg.reduce((s, o) => s + o.pr, 0), sn = seg.reduce((s, o) => s + o.snow, 0);
+    const snowy = sn >= 0.5 && sn * 0.7 >= tot * 0.5, mx = Math.max(...seg.map(o => o.pr));
+    const what = snowy ? 'Neige' : mx >= 4 ? 'Forte pluie' : mx >= 1 ? 'Pluie' : 'Pluie faible';
+    const when = first === 0 ? 'en ce moment' : 'à partir de ' + hr(nx[first]);
+    const till = end < nx.length - 1 ? ', jusqu’à ' + hr(nx[end + 1]) + ' environ' : '';
+    out.push([snowy ? 'neige' : mx >= 4 ? 'pluie' : 'averses', `<b class="${snowy ? 'sn' : 'rn'}">${what}</b> ${when}${till} : <b class="${snowy ? 'sn' : 'rn'}">${snowy ? r1(sn) + ' cm' : r1(tot) + ' mm'}</b> au total.`]);
+  }
+  const rest = nx.filter(o => o.t.slice(0, 10) === nx[0].t.slice(0, 10)), tmx = Math.max(...nx.slice(0, 12).map(o => o.temp));
+  const night = nx.filter(o => { const h = +o.t.slice(11, 13); return h >= 21 || h <= 8; }), tmn = night.length ? Math.min(...night.map(o => o.temp)) : null;
+  const tc = v => `<b style="color:${tColor(v)}">${r0(v)}°</b>`;
+  const tPhrase = +nx[0].t.slice(11, 13) < 15 ? `Jusqu’à ${tc(tmx)} cet après-midi` : `Encore ${tc(nx[0].temp)} en ce moment`;
+  out.push(['soleil', tPhrase + (tmn != null ? `, ${tc(tmn)} au plus froid de la nuit${tmn <= 0 ? ' <b class="gl">gel</b>' : ''}.` : '.')]);
+  const g = Math.max(...nx.map(o => o.wg || 0)), gi = nx.find(o => o.wg === g);
+  const tram = isTramontaneZone(place) && nx.some(o => o.ws >= 25 && o.wd >= 280 && o.wd <= 350);
+  if (tram) out.push(['vent', `<b class="wd">Tramontane</b> : rafales jusqu’à <b class="wd">${r0(g)} km/h</b>${gi ? ' vers ' + hr(gi) : ''}.`]);
+  else if (g >= 45) out.push(['vent', `Vent de ${dirTxt(gi?.wd)} avec des rafales jusqu’à <b class="wd">${r0(g)} km/h</b>${gi ? ' vers ' + hr(gi) : ''}.`]);
+  if (nx.some(o => o.thunder >= 0.3)) { const s = nx.find(o => o.thunder >= 0.3); out.push(['orage', `<b class="st">Risque d’orage</b> vers ${hr(s)}.`]); }
+  if (nx.some(o => o.fog >= 0.4)) out.push(['brouillard', '<b>Brouillard</b> possible par moments.']);
+  const tm = D.days.find(d => d.d > nx[0].t.slice(0, 10));
+  if (tm) out.push([IMG[tm.kind] || 'soleil-nuage', `<b>Demain</b> : ${DESC[tm.kind].toLowerCase()}, ${tc(tm.tmin)} à ${tc(tm.tmax)}${tm.pr >= 0.5 ? ', ' + (tm.sn >= 0.5 ? '<b class="sn">' + r1(tm.sn) + ' cm de neige</b>' : '<b class="rn">' + r1(tm.pr) + ' mm de pluie</b>') : ', <b class="ok">sec</b>'}.`]);
+  $('brief').innerHTML = out.map(([im, txt]) => `<li><img src="img/${im}.webp" alt="">${'<span>' + txt + '</span>'}</li>`).join('');
+}
+
+/* ---------- Aujourd'hui / Demain par moments ---------- */
+let perSel = 0;
+const SLOTS = [['Matin', 6, 12], ['Après-midi', 12, 18], ['Soirée', 18, 24], ['Nuit', 24, 30]];
+function renderPeriods(which, i0, dayOf) {
+  const days = D.days, base = D.H[i0].t.slice(0, 10), d0 = days.findIndex(d => d.d === base);
+  const dd = days[Math.max(0, d0) + which]; if (!dd) { $('periods').innerHTML = ''; return; }
+  const all = D.H, dayStart = all.findIndex(o => o.t.startsWith(dd.d)), nowT = all[i0].t;
+  $('periods').innerHTML = SLOTS.map(([nm, a, b]) => {
+    const hs = all.slice(dayStart + a, dayStart + b).filter(Boolean); if (!hs.length) return '';
+    const past = hs.at(-1).t < nowT, tt = hs.map(o => o.temp), pr = hs.reduce((s, o) => s + o.pr, 0), sn = hs.reduce((s, o) => s + o.snow, 0);
+    const agg = { pr: pr / hs.length, prob: Math.max(...hs.map(o => o.prob)), snow: sn / hs.length, temp: wmean(hs.map(o => [o.temp, 1])), thunder: Math.max(...hs.map(o => o.thunder)), fog: wmean(hs.map(o => [o.fog, 1])), cloud: wmean(hs.map(o => [o.cloud, 1])), wg: Math.max(...hs.map(o => o.wg || 0)) };
+    const k = kindOf(agg), mid = hs[Math.floor(hs.length / 2)];
+    return `<div class="pe${past ? ' past' : ''}"><div class="pe-n">${nm}</div>${ic(k, nm === 'Nuit' || (nm === 'Soirée' && isNight(mid.t, dayOf(mid.t))))}
+      <div class="pe-t" style="color:${tColor(Math.max(...tt))}">${r0(Math.max(...tt))}°<small>min ${r0(Math.min(...tt))}°</small></div>
+      ${pr >= 0.2 || sn >= 0.3 ? mmBadge(pr, sn) : '<span class="mm dry">Sec</span>'}
+      <div class="pe-w">${ARROW(mid.wd)}${r0(Math.max(...hs.map(o => o.wg || 0)))} km/h</div></div>`;
+  }).join('');
+}
+$('per-sel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !D) return;
+  perSel = +b.dataset.p; $('per-sel').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const H = D.H, nk = nowKey(D.off); let i0 = H.findIndex(o => o.t.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
+  renderPeriods(perSel, i0, t => D.days.find(d => d.d === t.slice(0, 10)));
+});
 
 /* ---------- Heure par heure ---------- */
 function hourCard(o, now, night) {
@@ -616,6 +674,9 @@ function renderAlerts(i0) {
 /* ---------- Détails ---------- */
 function renderDetails(base, cur, today, i0) {
   const h = base && base.hourly, tiles = [];
+  tiles.push(['Vent', `${dirTxt(cur.wd)} ${r0(cur.ws)} km/h`, `rafales ${r0(cur.wg)} km/h${cur.wgMax > cur.wg + 10 ? ', jusqu’à ' + r0(cur.wgMax) : ''}`]);
+  tiles.push(['Ressenti', r0(cur.feels) + '°', `température ${r0(cur.temp)}°`]);
+  tiles.push(['Humidité', r0(cur.rh) + ' %', cur.rh >= 90 ? 'Air saturé' : cur.rh <= 35 ? 'Air sec' : 'Normale']);
   let k = -1;
   if (h && h.time) k = h.time.findIndex(t => t.slice(0, 13) === cur.t.slice(0, 13));
   const at = (v) => (k >= 0 && h[v] ? h[v][k] : null);
@@ -1095,13 +1156,29 @@ addEventListener('resize', () => { if (!$('v-radar').classList.contains('hidden'
 function show(v) {
   ['prev', 'hours', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  FX.pause(v === 'radar'); document.body.classList.toggle('map-on', v === 'radar');
+  FX.pause(v === 'radar'); document.body.classList.toggle('map-on', v === 'radar'); document.body.classList.remove('hdr-hide');
   if (v === 'radar') { fitRadar(); setTimeout(initMap, 30); setTimeout(fitRadar, 350); setTimeout(fitRadar, 1000); } else play(false);
   scrollTo(0, 0);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - D.at > 10 * 60e3) load(true); });
 
+/* ---------- En-tête qui se cache quand on fait défiler ---------- */
+{
+  let lastY = scrollY, acc = 0, ticking = false;
+  addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = scrollY, dy = y - lastY; lastY = y;
+      if (document.body.classList.contains('map-on')) return;
+      acc = (dy > 0) === (acc > 0) ? acc + dy : dy;
+      if (y < 40) document.body.classList.remove('hdr-hide');
+      else if (acc > 24) document.body.classList.add('hdr-hide');
+      else if (acc < -18) document.body.classList.remove('hdr-hide');
+    });
+  }, { passive: true });
+}
 /* ---------- Rubriques ---------- */
 const hdr = document.querySelector('header');
 const setHH = () => document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
@@ -1109,7 +1186,7 @@ new ResizeObserver(setHH).observe(hdr);
 const rubs = [...document.querySelectorAll('#rubs a')];
 rubs.forEach(a => a.addEventListener('click', e => { e.preventDefault(); const el = document.querySelector(a.getAttribute('href')); if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - hdr.offsetHeight - 60, behavior: 'smooth' }); }));
 const secObs = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) rubs.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.dataset.rub)); }); }, { rootMargin: '-35% 0px -60% 0px' });
-[['r-now', 'r-now'], ['r-pluie', 'nc-card'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
+[['r-now', 'r-now'], ['r-per', 'r-per'], ['r-48', 'r-48'], ['r-courbe', 'r-courbe'], ['r-det', 'r-det']].forEach(([r, id]) => { const el = $(id); if (el) { el.dataset.rub = r; secObs.observe(el); } });
 /* ---------- Démarrage ---------- */
 { const q = new URLSearchParams(location.search); const la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
   if (!isNaN(la) && !isNaN(lo)) { const p = { name: q.get('n') || 'Lieu partagé', sub: q.get('s') || '', lat: la, lon: lo }; place = p; LS.set('mm_place', p); favs = [p, ...favs.filter(f => Math.abs(f.lat - la) > 0.01 || Math.abs(f.lon - lo) > 0.01)].slice(0, 12); LS.set('mm_favs', favs); history.replaceState(null, '', location.pathname); } }
