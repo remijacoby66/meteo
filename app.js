@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '4.9';
+const VERSION = '5.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -165,7 +165,11 @@ function kindOf(o) {
 async function getJSON(url) {
   const r = await fetch(url);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(j.reason || ('HTTP ' + r.status));
+  if (!r.ok || j.error) {
+    const why = String(j.reason || '');
+    if (r.status === 429 || /limit exceeded/i.test(why)) throw new Error('le service météo est saturé pour cette connexion, réessaie dans un moment');
+    throw new Error(why || ('HTTP ' + r.status));
+  }
   return j;
 }
 const pick = (h, v, id) => h[v + '_' + id] ?? h[v];
@@ -379,14 +383,20 @@ async function doLoad(force) {
   const c = LS.get(key, null);
   try {
     let pack;
-    if (!force && c && Date.now() - c.at < 10 * 60e3) pack = c;
+    if (!force && c && Date.now() - c.at < 10 * 60e3) {
+      pack = c;
+      // anciennes prévisions enregistrées sans la montagne : on va la chercher à part
+      if (!c.mt && c.raw && c.raw[0]) { mtState = 'loading'; fetchMountain(place, c.raw[0].elev).then(mt => { c.mt = mt; LS.set(key, c); mtState = 'ok'; renderMountain(mt); }).catch(e => { mtState = 'err:' + e.message; renderMountain(null); }); }
+    }
     else {
       if (c) render(c); // affiche l'ancien en attendant
       $('hero-desc').textContent = 'Mise à jour…';
       const res = await Promise.allSettled(MODELS.map(m => fetchModel(m, place)));
       const raw = res.filter(r => r.status === 'fulfilled').map(r => r.value);
       if (!raw.length) throw new Error(res[0].reason?.message || 'aucun modèle n’a répondu');
-      const [base, nc, ens, mt] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null), fetchEns(place).catch(() => null), fetchMountain(place, raw[0].elev).catch(() => null)]);
+      mtState = 'loading';
+      const [base, nc, ens, mt] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null), fetchEns(place).catch(() => null), fetchMountain(place, raw[0].elev).catch(e => { mtState = 'err:' + e.message; return null; })]);
+      if (mt) mtState = 'ok';
       pack = { at: Date.now(), raw, base, nc, ens, mt };
       LS.set(key, pack);
     }
@@ -459,7 +469,7 @@ function render(pack) {
   renderNowcast();
   renderAlerts(i0);
   renderDetails(pack.base, cur, today, i0);
-  renderMountain(pack.mt, cur);
+  renderMountain(pack.mt);
 
   // 12 h
   const hrs = H.slice(i0, i0 + 48);
@@ -687,9 +697,16 @@ const FX = (() => {
 })();
 
 /* ---------- Montagne ---------- */
-function renderMountain(mt, cur) {
+let mtState = '';
+function renderMountain(mt) {
   const card = $('r-mont');
-  if (!mt || !mt.sites || !mt.sites[0] || !mt.sites[0].time) { card.classList.add('hidden'); $('mont-none').classList.remove('hidden'); return; }
+  if (!mt || !mt.sites || !mt.sites[0] || !mt.sites[0].time) {
+    card.classList.add('hidden'); $('mont-none').classList.remove('hidden');
+    $('mont-none').innerHTML = mtState === 'loading' ? '<div class="skel" style="height:22px;margin:4px 0"></div><div class="skel" style="height:22px;width:70%;margin:8px 0"></div>Chargement des données montagne…'
+      : mtState.startsWith('err:') ? 'Données montagne indisponibles : ' + esc(mtState.slice(4)) + '. <button class="abt" id="mt-retry" style="margin-top:8px">Réessayer</button>' : 'Pas encore de données montagne pour ce lieu.';
+    $('mt-retry')?.addEventListener('click', () => load(true));
+    return;
+  }
   card.classList.remove('hidden'); $('mont-none').classList.add('hidden');
   const T = mt.sites[0].time, nk = nowKey(mt.off); let i0 = T.findIndex(x => x.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
   const win = (a, n = 24) => a.slice(i0, i0 + n).filter(v => v != null);
@@ -1072,7 +1089,7 @@ function contours(x, V, cw, ch, st) {
 async function loadGrid() {
   if (gLoading || !place) return; gLoading = true;
   note('Calcul de la prévision sur la zone…');
-  const N = 15, span = 0.9; // ~200 km autour du lieu, un point tous les ~13 km
+  const N = 13, span = 0.9; // ~200 km autour du lieu, un point tous les ~15 km
   const la0 = place.lat - span, lo0 = place.lon - span * 1.35, dla = 2 * span / (N - 1), dlo = 2 * span * 1.35 / (N - 1);
   const lats = [], lons = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { lats.push((la0 + j * dla).toFixed(3)); lons.push((lo0 + i * dlo).toFixed(3)); }
@@ -1085,7 +1102,7 @@ async function loadGrid() {
     j.forEach((loc, k) => { for (const [a, v] of Object.entries(keys)) { const arr = loc.hourly[v] || []; let lastV = 0; for (let tt = 0; tt < T; tt++) { const x = arr[tt]; if (x != null) lastV = x; g[a][k * T + tt] = x ?? lastV; } } });
     const nk = new Date(Date.now() + g.off * 1000).toISOString().slice(0, 13);
     g.i0 = Math.max(0, times.findIndex(t => t.slice(0, 13) === nk));
-    G = g;
+    g.at = Date.now(); G = g;
     if (mode !== 'radar') { setRange(); showT(0); note('Prévision : mélange des meilleurs modèles sur la zone'); }
     if (gLayer) gLayer.prep();
   } catch (e) { note('Prévision indisponible pour le moment.'); }
@@ -1146,7 +1163,7 @@ function setMode(m) {
   } else {
     if (!gLayer && GridLayer) gLayer = new GridLayer();
     if (gLayer && !map.hasLayer(gLayer)) gLayer.addTo(map);
-    if (!G || Math.abs(G.c[0] - place.lat) > 0.3 || Math.abs(G.c[1] - place.lon) > 0.3) loadGrid();
+    if (!G || Math.abs(G.c[0] - place.lat) > 0.3 || Math.abs(G.c[1] - place.lon) > 0.3 || Date.now() - (G.at || 0) > 30 * 60e3) loadGrid();
     else { setRange(); showT(0); note(m === 'h8' ? 'Les 8 prochaines heures, heure par heure' : 'Les 4 prochains jours'); gLayer.prep(); }
   }
   legend();
@@ -1250,7 +1267,7 @@ $('btn-refresh').addEventListener('click', async () => {
   const b = $('btn-refresh'); if (b.classList.contains('spin')) return;
   b.classList.add('spin');
   try {
-    if (map) { loadRadar(); if (mode !== 'radar') { G = null; loadGrid(); } }
+    if (map) { loadRadar(); if (mode !== 'radar' && (!G || Date.now() - G.at > 5 * 60e3)) { G = null; loadGrid(); } }
     await load(true);
     if (!$('err').classList.contains('hidden')) toast('Mise à jour impossible');
     else toast('À jour · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
