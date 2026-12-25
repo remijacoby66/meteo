@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '1.2';
+const VERSION = '2.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -18,8 +18,24 @@ const MODELS = [
   { id: 'meteofrance_arpege_europe',    nom: 'ARPEGE',   org: 'Météo-France, 11 km', w: 1.5 },
   { id: 'icon_seamless',                nom: 'ICON',     org: 'DWD Allemagne', w: 1.5 },
   { id: 'ukmo_seamless',                nom: 'UKMO',     org: 'Met Office R.-U.', w: 1.5 },
-  { id: 'gfs_seamless',                 nom: 'GFS',      org: 'NOAA États-Unis', w: 1 }
+  { id: 'gfs_seamless',                 nom: 'GFS',      org: 'NOAA États-Unis', w: 1 },
+  { id: 'ecmwf_aifs025_single',         nom: 'ECMWF AIFS', org: 'IA du Centre européen', w: 2 },
+  { id: 'meteoswiss_icon_ch1',          nom: 'ICON-CH1', org: 'MétéoSuisse, 1 km', w: 2.5 }
 ];
+/* Poids selon l'échéance (heures depuis maintenant) : chaque modèle compte là où il est le meilleur */
+function LW(id, h) {
+  switch (id) {
+    case 'meteofrance_arome_france_hd': return h <= 24 ? 3 : h <= 48 ? 2 : 0;
+    case 'meteoswiss_icon_ch1': return h <= 33 ? 2.5 : 0;
+    case 'ecmwf_ifs': return h <= 48 ? 2.5 : 3;
+    case 'ecmwf_aifs025_single': return h <= 48 ? 1.5 : 2.5;
+    case 'meteofrance_arpege_europe': return h <= 48 ? 1.5 : 1.2;
+    case 'icon_seamless': return h <= 72 ? 1.5 : 1.1;
+    case 'ukmo_seamless': return 1.5;
+    case 'gfs_seamless': return h <= 72 ? 0.7 : 1;
+  }
+  return 1;
+}
 const VARS = ['temperature_2m','apparent_temperature','relative_humidity_2m','precipitation','snowfall','cloud_cover','wind_speed_10m','wind_direction_10m','wind_gusts_10m','weather_code','pressure_msl'];
 const API = 'https://api.open-meteo.com/v1/forecast';
 
@@ -102,9 +118,35 @@ async function fetchModel(m, p) {
   const j = await getJSON(`${API}?latitude=${p.lat}&longitude=${p.lon}&hourly=${VARS.join(',')}&models=${m.id}&forecast_days=10&timezone=auto`);
   const h = j.hourly || {};
   const out = { id: m.id, time: h.time || [], off: j.utc_offset_seconds || 0, elev: j.elevation };
-  for (const v of VARS) out[v] = pick(h, v, m.id) || [];
+  for (const v of VARS) out[v] = fillGaps(pick(h, v, m.id) || [], /precipitation|snowfall|weather_code/.test(v) ? 0 : 6, v === 'wind_direction_10m');
   if (!out.temperature_2m.some(x => x != null)) throw new Error('pas de données ici');
   return out;
+}
+/* Bouche les trous des modèles 3- ou 6-horaires par interpolation (jamais pour la pluie) */
+function fillGaps(a, max, circ) {
+  if (!max) return a;
+  const o = a.slice(); let last = -1;
+  for (let i = 0; i < o.length; i++) {
+    if (o[i] == null) continue;
+    if (last >= 0 && i - last > 1 && i - last <= max) {
+      for (let k = last + 1; k < i; k++) {
+        const f = (k - last) / (i - last);
+        if (circ) { let d = ((o[i] - o[last] + 540) % 360) - 180; o[k] = (o[last] + d * f + 360) % 360; }
+        else o[k] = o[last] + (o[i] - o[last]) * f;
+      }
+    }
+    last = i;
+  }
+  return o;
+}
+/* Ensemble ECMWF : 51 scénarios pour de vraies probabilités */
+async function fetchEns(p) {
+  const j = await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${p.lat}&longitude=${p.lon}&hourly=precipitation,temperature_2m&models=ecmwf_ifs025&forecast_days=10&timezone=auto`);
+  const h = j.hourly || {}, ks = Object.keys(h);
+  const pr = ks.filter(k => k.startsWith('precipitation')).map(k => h[k]);
+  const tp = ks.filter(k => k.startsWith('temperature_2m')).map(k => fillGaps(h[k], 6));
+  if (!pr.length) throw new Error('ensemble vide');
+  return { time: h.time, pr, tp };
 }
 async function fetchBase(p) {
   return getJSON(`${API}?latitude=${p.lat}&longitude=${p.lon}&daily=sunrise,sunset,uv_index_max,sunshine_duration&hourly=freezing_level_height,visibility,dew_point_2m,uv_index,snow_depth&forecast_days=10&timezone=auto`);
@@ -123,19 +165,36 @@ async function fetchNowcast(p) {
 }
 
 /* ---------- Mélange des modèles ---------- */
-function blend(raw, base) {
+function wmedian(list) {
+  const s = list.filter(([v]) => v != null).sort((a, b) => a[0] - b[0]), tot = s.reduce((a, [, w]) => a + w, 0);
+  let acc = 0; for (const [v, w] of s) { acc += w; if (acc >= tot / 2) return v; } return null;
+}
+function blend(raw, base, ens) {
   const ref = raw.reduce((a, b) => (b.time.length > a.time.length ? b : a));
   const T = ref.time, off = ref.off;
   const idx = raw.map(m => { const map = new Map(m.time.map((t, i) => [t, i])); return T.map(t => map.get(t)); });
-  const W = id => MODELS.find(m => m.id === id).w;
+  const nk = nowKey(off); let i0 = T.findIndex(t => t.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
+  const leadOf = i => Math.max(0, i - i0);
+  // Ensemble : probabilité de pluie et fourchette de température, heure par heure
+  const E = new Map();
+  if (ens && ens.time) ens.time.forEach((t, j) => {
+    const p = ens.pr.map(a => a[j]).filter(v => v != null), tt = ens.tp.map(a => a[j]).filter(v => v != null).sort((a, b) => a - b);
+    E.set(t, { prob: p.length >= 10 ? p.filter(v => v >= 0.1).length / p.length : null, t10: tt.length >= 10 ? tt[Math.floor(tt.length * 0.1)] : null, t90: tt.length >= 10 ? tt[Math.floor(tt.length * 0.9)] : null });
+  });
   const H = T.map((t, i) => {
     const L = {}; VARS.forEach(v => (L[v] = []));
-    const per = {};
+    const per = {}, lead = leadOf(i);
+    // modèle trop éloigné des autres : poids réduit
+    const tv0 = raw.map((m, k) => { const j = idx[k][i]; return j == null ? null : m.temperature_2m[j]; });
+    const okT = tv0.filter(v => v != null).sort((a, b) => a - b);
+    const med = okT.length ? okT[Math.floor(okT.length / 2)] : 0;
+    const mad = okT.length ? [...okT.map(v => Math.abs(v - med))].sort((a, b) => a - b)[Math.floor(okT.length / 2)] * 1.48 : 0;
     raw.forEach((m, k) => {
       const j = idx[k][i]; if (j == null) return;
-      const w = W(m.id);
+      let w = LW(m.id, lead); if (!w) return;
       const tv = m.temperature_2m[j];
       if (tv == null) return;
+      if (okT.length >= 4 && Math.abs(tv - med) > Math.max(3, 3 * mad)) w *= 0.25;
       per[m.id] = { temp: tv, pr: m.precipitation[j], wg: m.wind_gusts_10m[j], ws: m.wind_speed_10m[j] };
       VARS.forEach(v => { const x = m[v][j]; if (x != null) L[v].push([x, w]); });
     });
@@ -145,13 +204,16 @@ function blend(raw, base) {
     const wet = L.precipitation.filter(([x]) => x >= 0.1).reduce((s, [, w]) => s + w, 0) / totW;
     const codes = L.weather_code, cw = codes.reduce((s, [, w]) => s + w, 0) || 1;
     let vx = 0, vy = 0;
-    raw.forEach((m, k) => { const j = idx[k][i]; if (j == null) return; const d = m.wind_direction_10m[j], s = m.wind_speed_10m[j]; if (d == null || s == null) return; const w = W(m.id) * (s + 0.5); vx += Math.sin(d * Math.PI / 180) * w; vy += Math.cos(d * Math.PI / 180) * w; });
+    raw.forEach((m, k) => { const j = idx[k][i]; if (j == null) return; const d = m.wind_direction_10m[j], s = m.wind_speed_10m[j]; if (d == null || s == null) return; const w = LW(m.id, lead) * (s + 0.5); vx += Math.sin(d * Math.PI / 180) * w; vy += Math.cos(d * Math.PI / 180) * w; });
     const temps = L.temperature_2m.map(([x]) => x);
     const o = {
       t, n, per,
       temp: wmean(L.temperature_2m), tsd: wsd(L.temperature_2m), tmin: Math.min(...temps), tmax: Math.max(...temps),
       feels: wmean(L.apparent_temperature), rh: wmean(L.relative_humidity_2m),
-      pr: wmean(L.precipitation) || 0, prob: wet, snow: wmean(L.snowfall) || 0,
+      pr: L.precipitation.length ? 0.5 * wmean(L.precipitation) + 0.5 * wmedian(L.precipitation) : 0,
+      prob: (E.get(t)?.prob != null && lead > 6) ? 0.6 * E.get(t).prob + 0.4 * wet : wet,
+      e10: E.get(t)?.t10 ?? null, e90: E.get(t)?.t90 ?? null,
+      snow: wmean(L.snowfall) || 0,
       cloud: wmean(L.cloud_cover) ?? 50, ws: wmean(L.wind_speed_10m), wg: wmean(L.wind_gusts_10m),
       wgMax: L.wind_gusts_10m.length ? Math.max(...L.wind_gusts_10m.map(([x]) => x)) : null,
       wd: (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360,
@@ -183,16 +245,31 @@ function blend(raw, base) {
         wg: Math.max(...ii.map(i => m.wind_gusts_10m[i] ?? 0))
       };
     });
-    const pl = k => Object.entries(per).map(([id, v]) => [v[k], W(id)]);
+    const dlead = leadOf(T.indexOf(hs[0].t)) + 12;
+    for (const id of Object.keys(per)) if (!LW(id, dlead)) delete per[id];
+    const pl = k => Object.entries(per).map(([id, v]) => [v[k], LW(id, dlead)]);
     const pw = pl('pr'), tw = pl('tmax'), gw = pl('wg');
     const totW = pw.reduce((s, [, w]) => s + w, 0) || 1;
-    const prob = pw.filter(([x]) => x >= 1).reduce((s, [, w]) => s + w, 0) / totW;
+    let prob = pw.filter(([x]) => x >= 1).reduce((s, [, w]) => s + w, 0) / totW;
+    // ensemble : part des 51 scénarios avec au moins 1 mm, fourchette des maximales
+    let ens1 = null, eMax = null;
+    if (ens && ens.time) {
+      const jj = ens.time.map((tt, j) => (tt.startsWith(d) ? j : -1)).filter(j => j >= 0);
+      if (jj.length >= 8) {
+        const sums = ens.pr.map(a => jj.reduce((s, j) => s + (a[j] || 0), 0));
+        ens1 = sums.filter(v => v >= 1).length / sums.length;
+        const mx = ens.tp.map(a => Math.max(...jj.map(j => a[j] ?? -99))).filter(v => v > -90).sort((a, b) => a - b);
+        if (mx.length >= 10) eMax = [mx[Math.floor(mx.length * 0.1)], mx[Math.floor(mx.length * 0.9)]];
+      }
+    }
+    if (ens1 != null) prob = dlead > 36 ? 0.65 * ens1 + 0.35 * prob : 0.35 * ens1 + 0.65 * prob;
     const temps = hs.map(o => o.temp);
     const dayH = hs.filter(o => +o.t.slice(11, 13) >= 8 && +o.t.slice(11, 13) <= 19);
     const dd = {
       d, hs, per, prob,
       tmin: wmean(pl('tmin')) ?? Math.min(...temps), tmax: wmean(tw) ?? Math.max(...temps),
-      pr: wmean(pw) ?? hs.reduce((s, o) => s + o.pr, 0),
+      pr: pw.length ? 0.5 * wmean(pw) + 0.5 * wmedian(pw) : hs.reduce((s, o) => s + o.pr, 0),
+      ens1, eMax,
       sn: wmean(pl('sn')) ?? 0,
       wg: wmean(gw) ?? Math.max(...hs.map(o => o.wg || 0)),
       ws: Math.max(...hs.map(o => o.ws || 0)),
@@ -204,10 +281,11 @@ function blend(raw, base) {
       snow: dd.sn / 6, temp: wmean(dayH.map(o => [o.temp, 1])), fog: wmean(dayH.map(o => [o.fog, 1])), cloud: wmean(dayH.map(o => [o.cloud, 1]))
     };
     dd.kind = dd.pr >= 1 && prob >= 0.35 ? kindOf({ ...agg, pr: Math.max(agg.pr, 0.2) }) : kindOf({ ...agg, pr: 0 });
-    dd.conf = confidence(wsd(tw), prob, dd.pr, wsd(gw), dd.n);
+    const sdT = eMax ? Math.max(wsd(tw), (eMax[1] - eMax[0]) / 2.56) : wsd(tw);
+    dd.conf = confidence(sdT, prob, dd.pr, wsd(gw), dd.n);
     days.push(dd);
   }
-  return { H: H.filter(Boolean), days, off, elev: ref.elev, models: raw.map(m => m.id) };
+  return { H: H.filter(Boolean), days, off, elev: ref.elev, models: raw.map(m => m.id), ens: !!(ens && ens.time) };
 }
 function confidence(sdT, prob, pr, sdW, n) {
   let s = 100;
@@ -238,8 +316,8 @@ async function load(force) {
       const res = await Promise.allSettled(MODELS.map(m => fetchModel(m, place)));
       const raw = res.filter(r => r.status === 'fulfilled').map(r => r.value);
       if (!raw.length) throw new Error(res[0].reason?.message || 'aucun modèle n’a répondu');
-      const [base, nc] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null)]);
-      pack = { at: Date.now(), raw, base, nc };
+      const [base, nc, ens] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null), fetchEns(place).catch(() => null)]);
+      pack = { at: Date.now(), raw, base, nc, ens };
       LS.set(key, pack);
     }
     render(pack);
@@ -258,7 +336,7 @@ function isNight(t, day) {
   return k < day.sun.rise.slice(0, 13) || k > day.sun.set.slice(0, 13);
 }
 function render(pack) {
-  D = blend(pack.raw, pack.base);
+  D = blend(pack.raw, pack.base, pack.ens);
   D.nc = pack.nc; D.at = pack.at;
   const H = D.H, nk = nowKey(D.off);
   let i0 = H.findIndex(o => o.t.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
@@ -294,6 +372,8 @@ function render(pack) {
   $('conf-v').textContent = confLbl(cf);
   $('conf-txt').textContent = `${cur.n} modèles · écart moyen ${r1(sdT)} °C entre eux` + (pmax > 0.2 && pmax < 0.8 ? ' · ils hésitent sur la pluie' : '');
 
+  setSky(cur, today);
+  renderHours(i0, dayOf);
   // Pluie dans l'heure
   renderNowcast();
   renderAlerts(i0);
@@ -324,7 +404,8 @@ function render(pack) {
   const ok = MODELS.filter(m => D.models.includes(m.id)), ko = MODELS.filter(m => !D.models.includes(m.id));
   $('sources').innerHTML = `<b style="color:var(--ink)">Modèles utilisés ici :</b> ${ok.map(m => esc(m.nom)).join(', ')}.` +
     (ko.length ? ` Non disponibles à cet endroit : ${ko.map(m => esc(m.nom)).join(', ')}.` : '') +
-    `<br>Le mélange donne plus de poids à AROME à courte échéance et à ECMWF au-delà de 2 jours.<br>Mise à jour : ${new Date(D.at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.` +
+    `<br>Comment c'est calculé : chaque modèle compte selon l'échéance où il est le meilleur (AROME et ICON-CH1 à moins de 2 jours, ECMWF et son IA AIFS au-delà). Un modèle trop éloigné des autres est mis de côté. La pluie mélange moyenne et médiane pour ne pas suivre un modèle isolé.` +
+    (D.ens ? `<br>Probabilités : 51 scénarios de l’ensemble ECMWF.` : '') + `<br>Mise à jour : ${new Date(D.at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.` +
     `<br>Données : <a href="https://open-meteo.com/" style="color:var(--ink)">Open-Meteo.com</a> (CC BY 4.0), Météo-France, ECMWF, DWD, Met Office, NOAA. Radar : <a href="https://www.rainviewer.com/" style="color:var(--ink)">RainViewer</a>. Version ${VERSION}.`;
 }
 
@@ -346,6 +427,109 @@ function renderNowcast() {
     ? `${first.sn > 0 ? 'Neige' : 'Pluie'} ${first === sl[0] ? 'en cours' : 'vers ' + first.t.slice(11, 16)} · ${r1(tot)} mm au total · source ${nc.src}`
     : `Pas de précipitations prévues · source ${nc.src}`;
 }
+
+/* ---------- Heure par heure ---------- */
+function renderHours(i0, dayOf) {
+  const H = D.H, rows = [];
+  for (let i = i0; i < H.length; i += (i - i0 < 72 ? 1 : 3)) rows.push([H[i], i === i0]);
+  let html = '', cur = '';
+  for (const [o, now] of rows) {
+    const d = o.t.slice(0, 10);
+    if (d !== cur) {
+      if (cur) html += '</div></div>';
+      cur = d; const dt = dateOf(d);
+      html += `<div class="hgrp"><span>${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</span></div><div class="card" style="padding:0;margin-top:0"><div class="hlist">`;
+    }
+    const pw = Math.min(100, o.pr / 4 * 100);
+    html += `<div class="hrow${now ? ' now' : ''}">
+      <div class="tm">${now ? 'Maint.' : hh(o.t)}</div>
+      ${ic(o.kind, isNight(o.t, dayOf(o.t)))}
+      <div class="tt">${r0(o.temp)}°<small>ress. ${r0(o.feels)}°</small></div>
+      <div class="rain"><span>${o.pr >= 0.05 ? r1(o.pr) + ' mm' : 'Sec'} · ${Math.round(o.prob * 100)} %${o.snow > 0.05 ? ' · neige' : ''}</span><span class="b"><i style="width:${pw}%"></i></span></div>
+      <div class="wind">${ARROW(o.wd)} ${r0(o.ws)} km/h<small>raf. ${r0(o.wg)} · ${r0(o.rh)} %</small></div>
+    </div>`;
+  }
+  if (cur) html += '</div></div>';
+  $('hlist').innerHTML = html;
+}
+
+/* ---------- Ciel animé ---------- */
+const SKIES = {
+  dayClear: ['#0c4bb0', '#2d84dc', '#86c3ef'], dayPartly: ['#1a4e9c', '#3c7fc4', '#8fb6dc'],
+  dayCloudy: ['#2e4568', '#51698c', '#8fa2bd'], dayRain: ['#1d2c45', '#34496a', '#5f7593'],
+  dayStorm: ['#191432', '#352a58', '#5b4c7e'], daySnow: ['#46607f', '#7690b0', '#c3d3e6'],
+  dayFog: ['#4b586c', '#77849a', '#aeb7c4'], golden: ['#1c2c6e', '#7b4f8f', '#f0a36a'],
+  nightClear: ['#030818', '#0b1640', '#1c2c6b'], nightCloudy: ['#080d1f', '#151e3a', '#2b3656'],
+  nightRain: ['#060a18', '#121b33', '#243049'], nightSnow: ['#0d1630', '#263556', '#4a5d82']
+};
+function setSky(cur, today) {
+  const night = isNight(cur.t, today), k = cur.kind;
+  let golden = false;
+  if (today && today.sun && !['rain', 'heavy', 'storm', 'snow', 'sleet', 'fog', 'overcast'].includes(k)) {
+    const m = s => +s.slice(11, 13) * 60 + +s.slice(14, 16), n = m(cur.t) + new Date().getMinutes();
+    golden = Math.abs(n - m(today.sun.rise)) < 50 || Math.abs(n - m(today.sun.set)) < 50;
+  }
+  let s;
+  if (golden) s = 'golden';
+  else if (night) s = ['rain', 'heavy', 'drizzle', 'storm'].includes(k) ? 'nightRain' : ['snow', 'sleet'].includes(k) ? 'nightSnow' : ['clear', 'partly'].includes(k) ? 'nightClear' : 'nightCloudy';
+  else s = { clear: 'dayClear', partly: 'dayPartly', cloudy: 'dayCloudy', overcast: 'dayCloudy', fog: 'dayFog', drizzle: 'dayRain', rain: 'dayRain', heavy: 'dayRain', storm: 'dayStorm', snow: 'daySnow', sleet: 'daySnow' }[k] || 'dayPartly';
+  const c = SKIES[s], r = document.documentElement.style;
+  r.setProperty('--s1', c[0]); r.setProperty('--s2', c[1]); r.setProperty('--s3', c[2]);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', c[0]);
+  FX.set({
+    stars: night && ['clear', 'partly'].includes(k),
+    rain: ['drizzle', 'rain', 'heavy', 'storm', 'sleet'].includes(k) ? (k === 'heavy' || k === 'storm' ? 2 : k === 'drizzle' ? 0.5 : 1) : 0,
+    snow: ['snow', 'sleet'].includes(k) ? (k === 'snow' ? 1 : 0.5) : 0,
+    clouds: { clear: 0, partly: 2, cloudy: 4, overcast: 6, fog: 6, drizzle: 5, rain: 5, heavy: 6, storm: 6, snow: 5, sleet: 5 }[k] ?? 2,
+    storm: k === 'storm', night
+  });
+}
+const FX = (() => {
+  const cv = $('fx'), cx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, Hh = 0, dpr = 1, st = {}, parts = [], clouds = [], stars = [], raf = 0, paused = false, flash = 0, nextFlash = 0;
+  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; Hh = innerHeight; cv.width = W * dpr; cv.height = Hh * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); build(); }
+  function build() {
+    stars = st.stars ? Array.from({ length: Math.round(W * Hh / 5000) }, () => ({ x: Math.random() * W, y: Math.random() * Hh * 0.7, r: Math.random() * 1.3 + 0.3, p: Math.random() * 6 })) : [];
+    const nr = Math.round((st.rain || 0) * W / 4), ns = Math.round((st.snow || 0) * W / 6);
+    parts = [...Array.from({ length: nr }, () => ({ k: 'r', x: Math.random() * W, y: Math.random() * Hh, v: 9 + Math.random() * 7, l: 10 + Math.random() * 14 })),
+             ...Array.from({ length: ns }, () => ({ k: 's', x: Math.random() * W, y: Math.random() * Hh, v: 0.6 + Math.random() * 1.2, r: 1.2 + Math.random() * 2.4, p: Math.random() * 6 }))];
+    clouds = Array.from({ length: st.clouds || 0 }, (_, i) => ({ x: Math.random() * W, y: 40 + Math.random() * Hh * 0.45, s: 120 + Math.random() * 180, v: 0.08 + Math.random() * 0.18, a: st.night ? 0.07 : 0.13 }));
+  }
+  function frame(tm) {
+    raf = 0; if (paused || document.hidden) return;
+    cx.clearRect(0, 0, W, Hh);
+    for (const s of stars) { const a = 0.45 + 0.55 * Math.sin(tm / 900 + s.p); cx.fillStyle = `rgba(255,255,255,${a})`; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill(); }
+    for (const c of clouds) {
+      c.x += c.v; if (c.x - c.s * 1.6 > W) c.x = -c.s * 1.6;
+      for (const [dx, dy, f] of [[0, 0, 1], [c.s * .6, c.s * .1, .8], [-c.s * .6, c.s * .15, .75]]) {
+        const g = cx.createRadialGradient(c.x + dx, c.y + dy, 0, c.x + dx, c.y + dy, c.s * f);
+        g.addColorStop(0, `rgba(255,255,255,${c.a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        cx.fillStyle = g; cx.fillRect(c.x + dx - c.s, c.y + dy - c.s, c.s * 2, c.s * 2);
+      }
+    }
+    cx.strokeStyle = 'rgba(200,225,255,.45)'; cx.lineWidth = 1.2; cx.beginPath();
+    for (const p of parts) {
+      if (p.k === 'r') { p.y += p.v; p.x -= p.v * 0.18; if (p.y > Hh) { p.y = -p.l; p.x = Math.random() * W * 1.2; } cx.moveTo(p.x, p.y); cx.lineTo(p.x + p.l * 0.18, p.y - p.l); }
+    }
+    cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const p of parts) if (p.k === 's') { p.y += p.v; p.x += Math.sin(tm / 1200 + p.p) * 0.5; if (p.y > Hh) { p.y = -5; p.x = Math.random() * W; } cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); }
+    if (st.storm) {
+      if (tm > nextFlash) { flash = 1; nextFlash = tm + 5000 + Math.random() * 8000; }
+      if (flash > 0) { cx.fillStyle = `rgba(230,225,255,${flash * 0.35})`; cx.fillRect(0, 0, W, Hh); flash -= 0.06; }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function go() { if (!raf && !paused && !reduce) raf = requestAnimationFrame(frame); }
+  addEventListener('resize', () => { size(); if (reduce) still(); });
+  document.addEventListener('visibilitychange', go);
+  function still() { const r = raf; cancelAnimationFrame(r); raf = 0; frame(0); cancelAnimationFrame(raf); raf = 0; }
+  return {
+    set(s) { st = s; size(); if (reduce) { paused = false; frame(0); cancelAnimationFrame(raf); raf = 0; } else go(); },
+    pause(p) { paused = p; if (!p) go(); }
+  };
+})();
 
 /* ---------- Alertes (calculées, non officielles) ---------- */
 function renderAlerts(i0) {
@@ -443,7 +627,9 @@ function openDay(d) {
     <div class="chips" style="margin:0 0 12px">
       <span class="chip">${esc(DESC[dd.kind])}</span>
       <span class="chip">Confiance ${confLbl(dd.conf)} (${dd.conf}/100)</span>
-      <span class="chip">Pluie ≥ 1 mm : ${Math.round(dd.prob * 100)} % des modèles</span>
+      <span class="chip">Risque de pluie (≥ 1 mm) : ${Math.round(dd.prob * 100)} %</span>
+      ${dd.ens1 != null ? `<span class="chip">${Math.round(dd.ens1 * 51)} scénarios ECMWF sur 51 donnent de la pluie</span>` : ''}
+      ${dd.eMax ? `<span class="chip">Maximale probable entre ${r0(dd.eMax[0])}° et ${r0(dd.eMax[1])}°</span>` : ''}
       ${dd.sun ? `<span class="chip">Soleil ${dd.sun.rise.slice(11, 16)} – ${dd.sun.set.slice(11, 16)}</span>` : ''}
     </div>
     <h3 class="disp" style="font-size:16px;margin:4px 0 6px">Ce que dit chaque modèle</h3>
@@ -707,8 +893,9 @@ $('lieu-btn').addEventListener('click', () => { show('lieux'); setTimeout(() => 
 
 /* ---------- Navigation ---------- */
 function show(v) {
-  ['prev', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
+  ['prev', 'hours', 'days', 'radar', 'lieux'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  FX.pause(v === 'radar');
   if (v === 'radar') { $('v-radar').style.top = document.querySelector('header').offsetHeight + 'px'; setTimeout(initMap, 30); } else play(false);
   scrollTo(0, 0);
 }
