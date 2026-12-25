@@ -248,20 +248,48 @@ img.ic{object-fit:contain}
 .hrow .wind small{display:block;color:var(--mute);font-size:11px}
 .hrow.now{background:rgba(243,210,122,.12)}
 .hlist{padding:4px 0}
+.band{overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:4px 16px 10px;-webkit-overflow-scrolling:touch}
+.hcs,.dcs{display:flex;gap:10px;width:max-content}
+.hday{margin-bottom:8px}
+.hsum{display:flex;align-items:center;gap:8px;margin:-2px 4px 8px;font-size:14px}
+.hsum .ic{width:30px;height:30px}.hsum b{font-family:'Red Hat Display';font-size:20px}
+.hc{scroll-snap-align:start;width:96px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:20px;background:rgba(9,17,44,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);text-align:center}
+.hc.now{border-color:var(--acc);background:rgba(243,210,122,.16)}
+.hc.wet{border-color:rgba(111,211,220,.55)}
+.hc-h{font-weight:800;font-size:15px}
+.hc .ic{width:52px;height:52px}
+.hc-t{font-family:'Red Hat Display';font-weight:800;font-size:26px;line-height:1}
+.hc-f{font-size:11px;color:var(--mute)}
+.hc-p{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:40px}
+.hc-p .mm{font-size:13px;padding:2px 7px}
+.hc-p small{font-size:11px;color:var(--cool)}
+.hc-w{display:flex;align-items:center;gap:3px;font-size:13px}.hc-w svg{width:13px;height:13px}.hc-w b{font-size:16px}.hc-w small{color:var(--mute);font-size:10px}
+.hc-g{font-size:11px;color:var(--mute)}
+#days-wrap{margin-top:6px}
+.dc{scroll-snap-align:start;width:156px;flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 10px;border-radius:24px;background:rgba(9,17,44,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);text-align:center;transition:transform .2s,border-color .2s}
+.dc.on{border-color:var(--acc);background:linear-gradient(180deg,rgba(243,210,122,.22),rgba(9,17,44,.45));transform:translateY(-2px)}
+.dc-n{font-family:'Red Hat Display';font-weight:800;font-size:17px}
+.dc-d{font-size:12px;color:var(--mute);margin-top:-4px}
+.dc .ic{width:72px;height:72px}
+.dc-t{display:flex;align-items:baseline;gap:8px}.dc-t b{font-family:'Red Hat Display';font-size:30px;font-weight:800;line-height:1}.dc-t span{font-size:17px;color:var(--mute);font-weight:700}
+.dc-r{position:relative;width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}.dc-r i{position:absolute;top:0;bottom:0;border-radius:3px}
+.dc-p{min-height:28px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.dc-s{font-size:11px;color:var(--cool);margin-top:-3px}
+.dc-w{font-size:12px;display:flex;align-items:center;gap:4px;color:var(--mute)}.dc-w svg{width:12px;height:12px;color:var(--ink)}
+.dc-c{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:5px}.dc-c .dot{width:8px;height:8px;border-radius:50%}
+#day-det .band{margin:0 -16px}
 </style>
 <main id="v-hours" class="wrap hidden">
-  <div class="page-h"><h1>Heure par heure</h1><div class="mute small">3 jours au détail, puis toutes les 3 heures jusqu’à 10 jours</div></div>
+  <div class="page-h"><h1>Heure par heure</h1><div class="mute small">Faites glisser chaque journée · 3 jours au détail, puis toutes les 3 heures</div></div>
   <div id="hlist"></div>
 </main>
 
 <!-- ===== 10 JOURS ===== -->
 <main id="v-days" class="wrap hidden">
   <div class="page-h"><h1>10 jours</h1><div class="mute small" id="days-sub">Mélange des meilleurs modèles</div></div>
-  <div class="card">
-    <h2>Jour par jour</h2>
-    <div class="days" id="days"></div>
-    <div class="small mute" style="margin-top:8px">Touchez un jour pour comparer les modèles.</div>
-  </div>
+  <div class="band scroll" id="days-wrap"><div class="dcs" id="days"></div></div>
+  <div class="small mute" style="margin:2px 4px 0">Faites glisser, touchez un jour pour le détail.</div>
+  <div class="card" id="day-det"></div>
 
   <div class="card small mute" id="sources"></div>
 </main>
@@ -373,6 +401,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=3.4"></script>
+<script src="app.js?v=3.6"></script>
 </body>
 </html>

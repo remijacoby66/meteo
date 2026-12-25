@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '3.4';
+const VERSION = '3.6';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -348,7 +348,7 @@ async function doLoad(force) {
   const c = LS.get(key, null);
   try {
     let pack;
-    if (!force && c && Date.now() - c.at < 15 * 60e3) pack = c;
+    if (!force && c && Date.now() - c.at < 10 * 60e3) pack = c;
     else {
       if (c) render(c); // affiche l'ancien en attendant
       $('hero-desc').textContent = 'Mise à jour…';
@@ -434,15 +434,22 @@ function render(pack) {
 
   // 10 jours
   const lo = Math.min(...D.days.map(d => d.tmin)), hi = Math.max(...D.days.map(d => d.tmax)), sp = Math.max(1, hi - lo);
+  if (!D.days.some(d => d.d === selDay)) selDay = D.days[0]?.d;
   $('days').innerHTML = D.days.map((d, k) => {
-    const dt = dateOf(d.d);
-    return `<button class="day" data-d="${esc(d.d)}">
-      <div class="dn">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Auj.' : JOURS[dt.getDay()]}<small>${dt.getDate()} ${MOIS[dt.getMonth()]}</small></div>
+    const dt = dateOf(d.d), wet = d.pr >= 0.3 || d.sn >= 0.3;
+    return `<button class="dc${d.d === selDay ? ' on' : ''}" data-d="${esc(d.d)}" aria-pressed="${d.d === selDay}">
+      <div class="dc-n">${k === 0 && d.d === cur.t.slice(0, 10) ? 'Aujourd’hui' : JOURS_L[dt.getDay()]}</div>
+      <div class="dc-d">${dt.getDate()} ${MOIS[dt.getMonth()]}</div>
       ${ic(d.kind)}
-      <div class="rng"><b class="lo">${r0(d.tmin)}°</b><span class="tr"><i style="left:${(d.tmin - lo) / sp * 100}%;right:${100 - (d.tmax - lo) / sp * 100}%;background:linear-gradient(90deg,${tColor(d.tmin)},${tColor(d.tmax)})"></i></span><b>${r0(d.tmax)}°</b></div>
-      <div class="pp">${d.pr >= 0.3 || d.sn >= 0.3 ? mmBadge(d.pr, d.sn) + `<small>${Math.round(d.prob * 100)} %</small>` : '<small class="mute">sec</small>'}<span class="cf"><span class="mute">${confLbl(d.conf)}</span><span class="dot" style="background:${confCol(d.conf)}"></span></span></div>
+      <div class="dc-t"><b style="color:${tColor(d.tmax)}">${r0(d.tmax)}°</b><span>${r0(d.tmin)}°</span></div>
+      <div class="dc-r"><i style="left:${(d.tmin - lo) / sp * 100}%;right:${100 - (d.tmax - lo) / sp * 100}%;background:linear-gradient(90deg,${tColor(d.tmin)},${tColor(d.tmax)})"></i></div>
+      <div class="dc-p">${wet ? mmBadge(d.pr, d.sn) : '<span class="mm dry">Sec</span>'}</div>
+      <div class="dc-s">${wet ? Math.round(d.prob * 100) + ' % de risque' : '&nbsp;'}</div>
+      <div class="dc-w">${ARROW(D.H.find(o => o.t.startsWith(d.d) && o.t.slice(11, 13) === '14')?.wd ?? 0)} raf. ${r0(d.wg)} km/h</div>
+      <div class="dc-c"><span class="dot" style="background:${confCol(d.conf)}"></span>Confiance ${confLbl(d.conf).toLowerCase()}</div>
     </button>`;
   }).join('');
+  $('day-det').innerHTML = dayHTML(selDay);
 
   // Sources
   const ok = MODELS.filter(m => D.models.includes(m.id)), ko = MODELS.filter(m => !D.models.includes(m.id));
@@ -473,29 +480,29 @@ function renderNowcast() {
 }
 
 /* ---------- Heure par heure ---------- */
+function hourCard(o, now, night) {
+  const snow = o.snow >= 0.05 && o.temp < 1.5;
+  const wet = o.pr >= 0.05 || snow;
+  return `<div class="hc${now ? ' now' : ''}${wet ? ' wet' : ''}">
+    <div class="hc-h">${now ? 'Maint.' : hh(o.t)}</div>
+    ${ic(o.kind, night)}
+    <div class="hc-t" style="color:${tColor(o.temp)}">${r0(o.temp)}°</div>
+    <div class="hc-f">ress. ${r0(o.feels)}°</div>
+    <div class="hc-p">${wet ? `<span class="mm${snow ? ' sn' : ''}">${snow ? FLAKE + r1(o.snow) + ' cm' : DROP + r1(o.pr) + ' mm'}</span>` : '<span class="mm dry">Sec</span>'}<small>${Math.round(o.prob * 100)} %</small></div>
+    <div class="hc-w">${ARROW(o.wd)}<b>${r0(o.ws)}</b><small>km/h</small></div>
+    <div class="hc-g">raf. ${r0(o.wg)}</div>
+  </div>`;
+}
 function renderHours(i0, dayOf) {
-  const H = D.H, rows = [];
-  for (let i = i0; i < H.length; i += (i - i0 < 72 ? 1 : 3)) rows.push([H[i], i === i0]);
-  let html = '', cur = '';
-  for (const [o, now] of rows) {
-    const d = o.t.slice(0, 10);
-    if (d !== cur) {
-      if (cur) html += '</div></div>';
-      cur = d; const dt = dateOf(d);
-      const dd = D.days.find(x => x.d === d);
-      const tot = dd ? mmBadge(dd.pr, dd.sn, true) : '';
-      html += `<div class="hgrp"><span>${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</span>${dd ? `<em${tot ? '' : ' class="dryd"'}>${tot ? 'Total ' + tot : 'Journée sèche'}</em>` : ''}</div><div class="card" style="padding:0;margin-top:0"><div class="hlist">`;
-    }
-    const pw = Math.min(100, o.pr / 4 * 100);
-    html += `<div class="hrow${now ? ' now' : ''}">
-      <div class="tm">${now ? 'Maint.' : hh(o.t)}</div>
-      ${ic(o.kind, isNight(o.t, dayOf(o.t)))}
-      <div class="tt">${r0(o.temp)}°<small>ress. ${r0(o.feels)}°</small></div>
-      <div class="rain">${o.pr >= 0.05 || o.snow >= 0.05 ? `<b class="${o.snow >= 0.05 && o.temp < 1.5 ? 'snw' : ''}">${o.snow >= 0.05 && o.temp < 1.5 ? r1(o.snow) + ' cm' : r1(o.pr) + ' mm'}</b>` : '<b class="dry">Sec</b>'}<span class="pc">${Math.round(o.prob * 100)} %</span><span class="b"><i style="width:${pw}%"></i></span></div>
-      <div class="wind">${ARROW(o.wd)} ${r0(o.ws)} km/h<small>raf. ${r0(o.wg)} · ${r0(o.rh)} %</small></div>
-    </div>`;
+  const H = D.H, groups = new Map();
+  for (let i = i0; i < H.length; i += (i - i0 < 72 ? 1 : 3)) { const d = H[i].t.slice(0, 10); if (!groups.has(d)) groups.set(d, []); groups.get(d).push([H[i], i === i0]); }
+  let html = '';
+  for (const [d, list] of groups) {
+    const dt = dateOf(d), dd = D.days.find(x => x.d === d), tot = dd ? mmBadge(dd.pr, dd.sn, true) : '';
+    html += `<section class="hday"><div class="hgrp"><span>${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</span>${dd ? `<em${tot ? '' : ' class="dryd"'}>${tot ? 'Total ' + tot : 'Journée sèche'}</em>` : ''}</div>
+      ${dd ? `<div class="hsum">${ic(dd.kind)}<b style="color:${tColor(dd.tmax)}">${r0(dd.tmax)}°</b><span class="mute">/ ${r0(dd.tmin)}°</span><span class="mute">· rafales ${r0(dd.wg)} km/h</span></div>` : ''}
+      <div class="band scroll"><div class="hcs">${list.map(([o, now]) => hourCard(o, now, isNight(o.t, dayOf(o.t)))).join('')}</div></div></section>`;
   }
-  if (cur) html += '</div></div>';
   $('hlist').innerHTML = html;
 }
 
@@ -663,14 +670,15 @@ const chartRO = new ResizeObserver(() => drawChart());
 chartRO.observe($('chart'));
 
 /* ---------- Détail d'un jour ---------- */
-function openDay(d) {
-  const dd = D.days.find(x => x.d === d); if (!dd) return;
+let selDay = null;
+function dayHTML(d) {
+  const dd = D.days.find(x => x.d === d); if (!dd) return '';
   const dt = dateOf(d);
-  $('sh-t').textContent = `${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}`;
   const rows = MODELS.filter(m => dd.per[m.id]).map(m => { const p = dd.per[m.id]; return `<tr><td class="name">${esc(m.nom)}<small>${esc(m.org)}</small></td><td>${r0(p.tmin)}°</td><td>${r0(p.tmax)}°</td><td>${r1(p.pr)}${p.sn >= 0.5 ? '<br><small class="mute">' + r1(p.sn) + ' cm neige</small>' : ''}</td><td>${r0(p.wg)}</td></tr>`; }).join('');
-  const hs = dd.hs.filter((o, i) => i % 2 === 0);
-  $('sh-body').innerHTML = `
+  return `
+    <h2>${JOURS_L[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}</h2>
     <div class="chips" style="margin:0 0 12px">
+      ${(dd.pr >= 0.1 || dd.sn >= 0.3) ? `<span class="chip tot">Total ${mmBadge(dd.pr, dd.sn, true)}</span>` : '<span class="chip tot">Journée sèche</span>'}
       <span class="chip">${esc(DESC[dd.kind])}</span>
       <span class="chip">Confiance ${confLbl(dd.conf)} (${dd.conf}/100)</span>
       <span class="chip">Risque de pluie (≥ 1 mm) : ${Math.round(dd.prob * 100)} %</span>
@@ -682,10 +690,15 @@ function openDay(d) {
     <div class="scroll"><table><thead><tr><th>Modèle</th><th>Min</th><th>Max</th><th>Pluie mm</th><th>Rafales km/h</th></tr></thead><tbody>${rows}
       <tr class="mix"><td>Mélange</td><td>${r0(dd.tmin)}°</td><td>${r0(dd.tmax)}°</td><td>${r1(dd.pr)}</td><td>${r0(dd.wg)}</td></tr></tbody></table></div>
     <h3 class="disp" style="font-size:16px;margin:16px 0 6px">Heure par heure</h3>
-    <div class="scroll"><div class="hours">${hs.map(o => `<div class="hr"><div class="h">${hh(o.t)}</div>${ic(o.kind, isNight(o.t, dd))}<div class="t">${r0(o.temp)}°</div><div class="p">${o.pr >= 0.1 ? r1(o.pr) + ' mm' : ''}</div><div class="w">${ARROW(o.wd)}${r0(o.ws)}</div></div>`).join('')}</div></div>`;
-  $('sheet').classList.remove('hidden');
+    <div class="band scroll"><div class="hcs">${dd.hs.map(o => hourCard(o, false, isNight(o.t, dd))).join('')}</div></div>`;
 }
-$('days').addEventListener('click', e => { const b = e.target.closest('.day'); if (b) openDay(b.dataset.d); });
+$('days').addEventListener('click', e => {
+  const b = e.target.closest('.dc'); if (!b) return;
+  selDay = b.dataset.d;
+  $('days').querySelectorAll('.dc').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+  $('day-det').innerHTML = dayHTML(selDay);
+  b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+});
 $('sh-x').addEventListener('click', () => $('sheet').classList.add('hidden'));
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.add('hidden'); });
 addEventListener('keydown', e => { if (e.key === 'Escape') $('sheet').classList.add('hidden'); });
@@ -1054,7 +1067,7 @@ function show(v) {
   scrollTo(0, 0);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - D.at > 15 * 60e3) load(false); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - D.at > 10 * 60e3) load(true); });
 
 /* ---------- Rubriques ---------- */
 const hdr = document.querySelector('header');
@@ -1078,9 +1091,19 @@ if ('serviceWorker' in navigator) {
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; LS.set('mm_updated', VERSION); location.reload(); } });
 }
-// Vérifie aussi la version publiée (utile sur iPhone) et recharge si elle a changé
-fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
-  if (j && j.v && j.v !== VERSION && sessionStorage.getItem('mm_rl') !== j.v) { sessionStorage.setItem('mm_rl', j.v); location.reload(); }
-}).catch(() => {});
-if (LS.get('mm_updated', null) === VERSION) { LS.set('mm_updated', null); setTimeout(() => toast('Tramontane mise à jour (v' + VERSION + ')'), 800); }
+// Vérifie la version publiée à l'ouverture ET à chaque retour dans l'appli (sur iPhone, l'appli
+// de l'écran d'accueil n'est pas rechargée quand on y revient). Le paramètre ?u= contourne le cache de GitHub.
+function checkVersion() {
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
+    if (j && j.v && j.v !== VERSION && sessionStorage.getItem('mm_rl') !== j.v) {
+      sessionStorage.setItem('mm_rl', j.v); LS.set('mm_updated', j.v);
+      location.replace(location.pathname + '?u=' + encodeURIComponent(j.v) + location.hash);
+    }
+  }).catch(() => {});
+}
+checkVersion();
+let lastCheck = Date.now();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 30e3) { lastCheck = Date.now(); checkVersion(); } });
+if (new URLSearchParams(location.search).has('u')) history.replaceState(null, '', location.pathname + location.hash);
+if (LS.get('mm_updated', null) && LS.get('mm_updated', null) === VERSION) { LS.set('mm_updated', null); setTimeout(() => toast('Tramontane mise à jour (v' + VERSION + ')'), 800); }
 }
