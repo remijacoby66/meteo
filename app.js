@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '2.0';
+const VERSION = '2.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -33,6 +33,21 @@ function LW(id, h) {
     case 'icon_seamless': return h <= 72 ? 1.5 : 1.1;
     case 'ukmo_seamless': return 1.5;
     case 'gfs_seamless': return h <= 72 ? 0.7 : 1;
+  }
+  return 1;
+}
+/* Poids pour le vent : le relief compte énormément, les modèles fins (AROME 1,5 km, ICON-CH1 1 km)
+   voient vallées et crêtes ; les modèles mondiaux lissent et sous-estiment les rafales. */
+function LWW(id, h) {
+  switch (id) {
+    case 'meteofrance_arome_france_hd': return h <= 24 ? 4.5 : h <= 48 ? 3.5 : 0;
+    case 'meteoswiss_icon_ch1': return h <= 33 ? 4 : 0;
+    case 'meteofrance_arpege_europe': return h <= 48 ? 1.6 : 1.5;
+    case 'ecmwf_ifs': return h <= 48 ? 1.8 : 3;
+    case 'ecmwf_aifs025_single': return h <= 48 ? 0.8 : 1.8;
+    case 'icon_seamless': return h <= 72 ? 1.4 : 1.1;
+    case 'ukmo_seamless': return 1.2;
+    case 'gfs_seamless': return h <= 72 ? 0.4 : 0.8;
   }
   return 1;
 }
@@ -194,9 +209,10 @@ function blend(raw, base, ens) {
       let w = LW(m.id, lead); if (!w) return;
       const tv = m.temperature_2m[j];
       if (tv == null) return;
-      if (okT.length >= 4 && Math.abs(tv - med) > Math.max(3, 3 * mad)) w *= 0.25;
+      let ww = LWW(m.id, lead);
+      if (okT.length >= 4 && Math.abs(tv - med) > Math.max(3, 3 * mad)) { w *= 0.25; ww *= 0.25; }
       per[m.id] = { temp: tv, pr: m.precipitation[j], wg: m.wind_gusts_10m[j], ws: m.wind_speed_10m[j] };
-      VARS.forEach(v => { const x = m[v][j]; if (x != null) L[v].push([x, w]); });
+      VARS.forEach(v => { const x = m[v][j]; if (x != null) L[v].push([x, /^wind/.test(v) ? ww : w]); });
     });
     const n = L.temperature_2m.length;
     if (!n) return null;
@@ -204,7 +220,7 @@ function blend(raw, base, ens) {
     const wet = L.precipitation.filter(([x]) => x >= 0.1).reduce((s, [, w]) => s + w, 0) / totW;
     const codes = L.weather_code, cw = codes.reduce((s, [, w]) => s + w, 0) || 1;
     let vx = 0, vy = 0;
-    raw.forEach((m, k) => { const j = idx[k][i]; if (j == null) return; const d = m.wind_direction_10m[j], s = m.wind_speed_10m[j]; if (d == null || s == null) return; const w = LW(m.id, lead) * (s + 0.5); vx += Math.sin(d * Math.PI / 180) * w; vy += Math.cos(d * Math.PI / 180) * w; });
+    raw.forEach((m, k) => { const j = idx[k][i]; if (j == null) return; const d = m.wind_direction_10m[j], s = m.wind_speed_10m[j]; if (d == null || s == null) return; const w = LWW(m.id, lead) * (s + 0.5); vx += Math.sin(d * Math.PI / 180) * w; vy += Math.cos(d * Math.PI / 180) * w; });
     const temps = L.temperature_2m.map(([x]) => x);
     const o = {
       t, n, per,
@@ -214,7 +230,7 @@ function blend(raw, base, ens) {
       prob: (E.get(t)?.prob != null && lead > 6) ? 0.6 * E.get(t).prob + 0.4 * wet : wet,
       e10: E.get(t)?.t10 ?? null, e90: E.get(t)?.t90 ?? null,
       snow: wmean(L.snowfall) || 0,
-      cloud: wmean(L.cloud_cover) ?? 50, ws: wmean(L.wind_speed_10m), wg: wmean(L.wind_gusts_10m),
+      cloud: wmean(L.cloud_cover) ?? 50, ws: wmean(L.wind_speed_10m), wg: Math.max(wmean(L.wind_gusts_10m) ?? 0, (wmean(L.wind_speed_10m) ?? 0) * 1.25),
       wgMax: L.wind_gusts_10m.length ? Math.max(...L.wind_gusts_10m.map(([x]) => x)) : null,
       wd: (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360,
       pres: wmean(L.pressure_msl),
@@ -248,7 +264,7 @@ function blend(raw, base, ens) {
     const dlead = leadOf(T.indexOf(hs[0].t)) + 12;
     for (const id of Object.keys(per)) if (!LW(id, dlead)) delete per[id];
     const pl = k => Object.entries(per).map(([id, v]) => [v[k], LW(id, dlead)]);
-    const pw = pl('pr'), tw = pl('tmax'), gw = pl('wg');
+    const pw = pl('pr'), tw = pl('tmax'), gw = Object.entries(per).map(([id, v]) => [v.wg, LWW(id, dlead)]);
     const totW = pw.reduce((s, [, w]) => s + w, 0) || 1;
     let prob = pw.filter(([x]) => x >= 1).reduce((s, [, w]) => s + w, 0) / totW;
     // ensemble : part des 51 scénarios avec au moins 1 mm, fourchette des maximales
@@ -404,7 +420,7 @@ function render(pack) {
   const ok = MODELS.filter(m => D.models.includes(m.id)), ko = MODELS.filter(m => !D.models.includes(m.id));
   $('sources').innerHTML = `<b style="color:var(--ink)">Modèles utilisés ici :</b> ${ok.map(m => esc(m.nom)).join(', ')}.` +
     (ko.length ? ` Non disponibles à cet endroit : ${ko.map(m => esc(m.nom)).join(', ')}.` : '') +
-    `<br>Comment c'est calculé : chaque modèle compte selon l'échéance où il est le meilleur (AROME et ICON-CH1 à moins de 2 jours, ECMWF et son IA AIFS au-delà). Un modèle trop éloigné des autres est mis de côté. La pluie mélange moyenne et médiane pour ne pas suivre un modèle isolé.` +
+    `<br>Comment c'est calculé : chaque modèle compte selon l'échéance où il est le meilleur (AROME et ICON-CH1 à moins de 2 jours, ECMWF et son IA AIFS au-delà). Pour le vent, les modèles fins qui voient le relief comptent encore plus. Un modèle trop éloigné des autres est mis de côté. La pluie mélange moyenne et médiane pour ne pas suivre un modèle isolé.` +
     (D.ens ? `<br>Probabilités : 51 scénarios de l’ensemble ECMWF.` : '') + `<br>Mise à jour : ${new Date(D.at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.` +
     `<br>Données : <a href="https://open-meteo.com/" style="color:var(--ink)">Open-Meteo.com</a> (CC BY 4.0), Météo-France, ECMWF, DWD, Met Office, NOAA. Radar : <a href="https://www.rainviewer.com/" style="color:var(--ink)">RainViewer</a>. Version ${VERSION}.`;
 }
