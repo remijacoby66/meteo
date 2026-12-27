@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tramontane</title>
 <meta name="description" content="Prévisions météo qui croisent les meilleurs modèles (AROME, ARPEGE, ECMWF, ICON, UKMO, GFS), avec indice de confiance et radar de pluie et de neige.">
-<meta name="theme-color" content="#0b1433">
+<meta name="theme-color" content="#0c4bb0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,76 +15,28 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<style>
-:root{--bg:#0b1433;--solid:#0d1838;--bg2:rgba(255,255,255,.09);--card:rgba(9,17,44,.34);--line:rgba(255,255,255,.15);--ink:#f5f7ff;--mute:rgba(230,236,255,.72);--cold:#3b4fd8;--cool:#6fd3dc;--warm:#f3d27a;--hot:#e8452c;--acc:#f3d27a;--s1:#0b1d4f;--s2:#1d3f8c;--s3:#4f7fc4;color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{background:var(--s1)}
-html,body{margin:0;color:var(--ink)}
-#sky{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,var(--s1) 0%,var(--s2) 52%,var(--s3) 100%);transition:background 1.2s}
-.ridges{position:absolute;left:0;right:0;bottom:0;width:100%;height:46vh}
-.ridges .r1{fill:color-mix(in srgb,var(--s2) 55%,#0a1230)}
-.ridges .r2{fill:color-mix(in srgb,var(--s1) 70%,#070d24)}
-.ridges .r3{fill:color-mix(in srgb,var(--s1) 50%,#040817)}
-.ridges .snow{fill:rgba(240,245,255,.75)}
-#fx{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
-.card,#hero-band-x{backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25)}
-body{font:16px/1.5 'Red Hat Text',system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
-h1,h2,h3,.disp{font-family:'Red Hat Display',system-ui,sans-serif;margin:0;line-height:1.1}
-h2{font-size:19px;font-weight:800;margin:0 0 12px}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.18)}
-.mute{color:var(--mute)}
-.small{font-size:13px}
-.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
-.hidden{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="style.css?v=6.0">
 </head>
-<body>
-<div id="sky"><svg class="ridges" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <defs><radialGradient id="glow" cx="50%" cy="78%" r="55%"><stop offset="0" stop-color="#f3d27a" stop-opacity=".35"/><stop offset="1" stop-color="#f3d27a" stop-opacity="0"/></radialGradient></defs>
-  <rect width="1200" height="420" fill="url(#glow)"/>
-  <path class="r1" d="M0 250 L120 190 L210 230 L330 140 L420 200 L520 120 L600 175 L700 110 L800 190 L900 150 L1010 210 L1100 170 L1200 220 V420 H0Z"/>
-  <path class="r2" d="M0 300 L150 240 L260 290 L400 220 L520 280 L660 215 L780 275 L900 235 L1040 290 L1200 250 V420 H0Z"/>
-  <path class="r3" d="M0 350 L180 305 L330 345 L500 300 L640 350 L820 310 L980 350 L1200 315 V420 H0Z"/>
-</svg></div><canvas id="fx" aria-hidden="true"></canvas>
+<body data-v="prev">
+<div id="sky" aria-hidden="true">
+  <div id="astre"></div><div id="nuages"></div>
+  <canvas id="fx"></canvas>
+  <svg class="ridges" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice">
+    <path class="r0" d="M0 150C60 128 110 118 170 128S280 96 350 112 450 92 510 108 600 84 660 96 780 80 850 98 960 84 1030 104 1130 96 1200 118V260H0Z"/>
+    <path class="r1" d="M0 196L110 168 190 182 300 150 380 172 455 140 505 118 548 128 596 82 622 88 656 40 684 70 708 62 752 112 798 100 862 148 940 128 1012 166 1100 146 1200 178V260H0Z"/>
+    <path class="ombre" d="M656 40L684 70 708 62 752 112 798 100 862 148 940 128 1012 166 1020 260H700L676 196 690 150 664 112Z"/>
+    <path class="neige" d="M656 40L684 70 708 62 736 94 722 98 712 90 702 112 690 98 680 124 668 104 656 128 642 106 630 124 618 108 600 116 586 104 572 118 562 114 596 82 622 88Z"/>
+    <path class="neige b" d="M684 70L708 62 736 94 722 98 712 90 702 112 690 98 680 124 668 104 664 112 656 40Z"/>
+    <path class="neige" d="M505 118L528 123 520 136 510 130 498 140 484 128ZM798 100L826 121 812 124 802 116 790 126 776 106Z"/>
+    <path class="r2" d="M0 214C80 186 150 192 230 206S360 176 440 190 560 208 640 196 760 170 850 190 1000 214 1080 196 1160 190 1200 200V260H0Z"/>
+    <path class="r3" d="M0 236C90 214 170 222 260 232S420 212 500 222 640 240 720 228 860 212 950 224 1110 238 1200 222V262H0Z"/>
+    <path class="r3" id="pins"/>
+  </svg>
+</div>
 
-<style>
-header{transition:transform .32s cubic-bezier(.2,.8,.2,1);will-change:transform;position:sticky;top:0;z-index:500;background:linear-gradient(180deg,rgba(6,12,32,.62),rgba(8,16,40,.34));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
-header .wrap{display:flex;align-items:center;gap:10px}
-#lieu-btn{flex:1;display:flex;align-items:center;gap:8px;text-align:left;min-height:44px}
-#lieu-nom{font-family:'Red Hat Display';font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lieu-sub{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lieu-btn>div{min-width:0;overflow:hidden}
-.ibtn{width:42px;height:42px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
-.ibtn svg{width:22px;height:22px}
-.chev{width:18px;height:18px;flex:none;color:var(--acc);transition:transform .2s}
-#lieu-btn[aria-expanded=true] .chev{transform:rotate(180deg)}
-#drop{position:absolute;left:16px;right:16px;top:6px;z-index:900;background:#0d1838;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(243,210,122,.35);border-radius:20px;padding:6px;box-shadow:0 20px 50px rgba(0,0,0,.5);max-height:60vh;overflow:auto;animation:dd .18s ease-out}
-@keyframes dd{from{opacity:0;transform:translateY(-6px)}}
-.dd{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:14px;min-height:56px}
-.dd.on{background:rgba(243,210,122,.14)}
-.dd img,.dd .ph{width:40px;height:40px;flex:none}
-.dd .nm{flex:1;min-width:0}.dd .nm b{display:block;font-size:16px}.dd .nm small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dd .tp{font-family:'Red Hat Display';font-size:20px;color:var(--acc)}
-.dd-act{display:flex;flex-wrap:wrap;gap:6px;padding:8px 4px 4px;border-top:1px solid var(--line);margin-top:4px}
-.dd-act button{flex:1 1 auto;min-height:44px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:700;font-size:14px}
-#btn-refresh.spin svg{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-.hlogo{width:40px;height:40px;flex:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.35))}
-#btn-star[aria-pressed=true]{color:var(--acc)}
-#cities{display:flex;gap:8px;padding-top:10px}
-.city{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:700;white-space:nowrap}
-.city img{width:28px;height:28px}
-.city b{font-family:'Red Hat Display';font-weight:800;color:var(--acc)}
-.city.on{background:linear-gradient(180deg,rgba(243,210,122,.28),rgba(243,210,122,.12));border-color:rgba(243,210,122,.6)}
-.city.add{padding:0 14px;color:var(--mute)}
-header .wrap{gap:8px}
-#lieu-nom{font-size:19px}
-</style>
+
 <header><div class="wrap">
   <img src="img/logo.webp" alt="Tramontane" class="hlogo" width="40" height="40">
   <button id="lieu-btn" aria-label="Choisir une ville" aria-expanded="false" aria-haspopup="true">
@@ -100,285 +52,68 @@ header .wrap{gap:8px}
 </header>
 
 <!-- ===== PRÉVISIONS ===== -->
-<style>
-#hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:22px 0 6px}
-#hero-t{font-family:'Red Hat Display';font-weight:800;font-size:88px;line-height:.95;letter-spacing:-.03em}
-#hero-ic .ic{width:150px;height:150px;display:block}
-img.ic{object-fit:contain}
-#hero-desc{font-family:'Red Hat Display';font-weight:700;font-size:22px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chip{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
-.chip svg{width:16px;height:16px}
-.conf{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px}
-.conf-bar{grid-column:1/-1;grid-row:2;height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
-#conf-v{font-size:20px;white-space:nowrap}
-.conf-bar i{display:block;height:100%;border-radius:5px}
-#nowcast-bars{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:10px}
-#nowcast-bars i{flex:1;background:linear-gradient(180deg,#9be7ff,var(--cool));border-radius:3px 3px 0 0;min-height:2px}
-.nc-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
-.hours{display:flex;gap:6px;padding-bottom:4px}
-.hr{flex:none;width:64px;text-align:center;padding:10px 0;border-radius:16px;background:var(--bg2);border:1px solid var(--line)}
-.hr.now{border-color:var(--acc);background:rgba(243,210,122,.14)}
-.hr .h{font-size:13px;color:var(--mute)}
-.hr .ic{width:34px;height:34px;display:block;margin:4px auto}
-.hr .t{font-family:'Red Hat Display';font-weight:800;font-size:18px}
-.hr .p{font-size:12px;color:var(--cool);min-height:18px}
-.hr .w{font-size:12px;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:2px}
-.hr .w svg{width:12px;height:12px}
-#chart{width:100%;height:190px;display:block}
-.days{display:grid;gap:2px}
-.day{display:grid;grid-template-columns:62px 40px minmax(0,1fr) 84px;align-items:center;gap:10px;padding:10px 6px;border-radius:14px;text-align:left;width:100%;min-height:56px}
-.day:hover{background:var(--bg2)}
-.day .dn{font-weight:700}
-.day .dn small{display:block;font-weight:400;color:var(--mute);font-size:12px}
-.day .ic{width:38px;height:38px}
-.rng{display:flex;align-items:center;gap:8px;font-size:15px}
-.rng b{width:34px;text-align:right;font-family:'Red Hat Display'}
-.rng .lo{color:var(--mute);font-weight:500}
-.rng .tr{flex:1;height:6px;border-radius:3px;background:var(--bg);position:relative}
-.rng .tr i{position:absolute;top:0;bottom:0;border-radius:3px}
-.day .pp{font-size:12px;color:var(--cool);text-align:right;line-height:1.3}
-.day .pp .cf{white-space:nowrap}
-.mm{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:rgba(79,193,198,.22);color:#a8eef6;font-weight:800;font-size:13px;white-space:nowrap;border:1px solid rgba(111,211,220,.45)}
-.mm svg{width:12px;height:12px}
-.mm.sn{background:rgba(220,228,255,.2);color:#fff;border-color:rgba(255,255,255,.5)}
-.mm.big{font-size:15px;padding:3px 10px}
-.mm.big svg{width:14px;height:14px}
-.mm.dry{background:rgba(255,255,255,.08);color:var(--mute);border-color:var(--line)}
-.mm+.mm{margin-left:4px}
-.day .pp{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.day .pp small{font-size:11px;color:var(--cool)}
-.chip.tot{gap:6px;font-weight:700}
-.hgrp{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.hgrp em{font-style:normal;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:rgba(9,17,44,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px}
-.hgrp em .mm{border:0}
-.hgrp em.dryd{padding:6px 12px;color:var(--mute)}
-.hrow .rain b{font-size:16px;font-weight:800;color:#a8eef6}
-.hrow .rain b.snw,.hr .p b.snw{color:#fff}
-.hrow .rain b.dry{font-size:13px;font-weight:600;color:var(--mute)}
-.hrow .rain .pc{font-size:11px;color:var(--mute)}
-.hr .p b{color:#a8eef6;font-size:13px}
-.day .pp .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:4px}
-#err{background:#4a1a2a;border-color:#8a2a3a}
-#alerts{display:grid;gap:8px;margin:14px 0}
-.alert{display:flex;flex-direction:column;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--c) 18%,var(--card));border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
-.alert b{font-family:'Red Hat Display';font-size:18px;color:var(--c);text-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
-#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.tile{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px}
-.tile .v{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1.15}
-#toast button{color:inherit}
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--acc);color:#0b1433;font-weight:700;padding:10px 16px;border-radius:999px;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hero-band{margin:0 -16px;padding:0 16px}
-#hero{display:flex!important;align-items:center;gap:6px;padding:16px 0 4px!important;text-shadow:0 2px 18px rgba(0,0,0,.25)}
-#hero .hn{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
-#hero-ic-w{position:relative;flex:none}
-#hero-ic-w .glow{position:absolute;inset:-28px;border-radius:50%;background:radial-gradient(circle,var(--gw,rgba(243,210,122,.45)) 0%,transparent 65%);filter:blur(6px);animation:pulse 5s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.08);opacity:.8}}
-#hero-ic-w .ic{position:relative}
-.card{position:relative;overflow:hidden}
-.card::before{content:'';position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);pointer-events:none}
-.h2i h2{position:relative}
-.h2i h2::after{content:'';display:block;width:28px;height:3px;border-radius:2px;background:var(--acc);margin-top:5px;opacity:.85}
-#rubs a{min-height:34px!important;font-size:13px!important;padding:0 12px!important}
-main:not(.hidden),#v-radar:not(.hidden){animation:fadein .28s ease-out}
-@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
-.tile{position:relative}
-.tile img{position:absolute;right:8px;top:8px;width:34px;height:34px;opacity:.95}
-.tile .v{color:var(--tc,var(--ink))}
-.alert{display:grid!important;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:2px 12px}
-.alert img{grid-row:span 2;width:44px;height:44px}
-.alert.noimg{display:flex!important;flex-direction:column;align-items:flex-start}
-#viz{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:10px}
-.viz{display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
-.viz .v{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1.15}
-.compass{width:92px;height:92px;flex:none}
-.viz>div{min-width:0}
-.compass .needle{transform-origin:60px 60px;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
-.sunarc{width:160px;height:82px;flex:none}
-.mt-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.mt-k{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
-.mt-k small{display:block;font-size:12px;color:var(--mute)}.mt-k b{font-family:'Red Hat Display';font-size:20px;display:inline-flex;align-items:center;gap:4px}.mt-k svg{width:14px;height:14px}
-.mt-b{margin:6px 0;padding:9px 12px;border-radius:12px;font-weight:700;font-size:14px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
-.mt-h{font-size:15px;margin:14px 0 8px}
-.alts{display:grid;gap:6px}
-.alt{display:grid;grid-template-columns:86px 70px minmax(0,1fr) 62px;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--line)}
-.alt.here{border-color:rgba(243,210,122,.55)}
-.al-e b{display:block;font-family:'Red Hat Display';font-size:16px}.al-e small{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.al-t{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1}.al-t small{display:block;font:600 11px 'Red Hat Text';color:var(--mute);margin-top:3px}
-.al-p{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.al-p .mm{font-size:11.5px;padding:1px 7px}
-.frz{font-size:11px;font-weight:800;color:#9fd8ff;background:rgba(159,216,255,.15);border-radius:6px;padding:1px 6px}
-.al-w{text-align:right;font-size:12px;display:flex;align-items:center;justify-content:flex-end;gap:3px}.al-w svg{width:12px;height:12px}.al-w b{font-size:15px}.al-w small{display:none}
-.fzc{width:100%;height:auto;display:block}
-.brief{background:linear-gradient(160deg,rgba(243,210,122,.10),rgba(9,17,44,.34) 45%)!important;border-color:rgba(243,210,122,.28)!important}
-.skel{border-radius:12px;background:linear-gradient(90deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.06) 100%);background-size:200% 100%;animation:shim 1.3s linear infinite}
-@keyframes shim{to{background-position:-200% 0}}
-#brief .skel{height:22px;margin:6px 0}
-#hero-t{font-size:64px!important}
-#hero-desc{font-size:19px!important}
-#hero-ress{font-size:14px}
-#hero-ic .ic{width:96px!important;height:96px!important}
-.brief{margin-top:8px}
-.brief-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.brief-h h2{margin:0}
-.cpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
-.cpill b{font:700 12px 'Red Hat Text',sans-serif!important;white-space:nowrap}
-.cpill i{width:8px;height:8px;border-radius:50%;display:block}
-#brief{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}
-#brief li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;font-size:16px;line-height:1.4}
-#brief li img,#brief li svg{width:30px;height:30px}
-#brief li b{color:var(--acc);font-weight:800}
-#brief li b.ok{color:#7dffb0}#brief li b.rn{color:#5fe3ff}#brief li b.sn{color:#fff;text-shadow:0 0 12px rgba(190,170,255,.9)}
-#brief li b.wd{color:#ffb347}#brief li b.gl{color:#9fd8ff;background:rgba(159,216,255,.16);padding:0 6px;border-radius:6px}#brief li b.st{color:#ff6b6b}
-.per-seg{margin-bottom:12px;width:max-content}
-#periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.pe{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:10px 4px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
-.pe.past{opacity:.45}
-.pe-n{font-weight:800;font-size:13px}
-.pe .ic{width:44px;height:44px}
-.pe-t{font-family:'Red Hat Display';font-weight:800;font-size:19px;line-height:1.05}
-.pe-t small{display:block;font:600 11px 'Red Hat Text';color:var(--mute)}
-.pe .mm{font-size:11px;padding:1px 6px}.pe .mm svg{width:9px;height:9px}
-.pe-w{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:3px}.pe-w svg{width:10px;height:10px;color:var(--ink)}
-#hero-t{background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.78));-webkit-background-clip:text;background-clip:text;color:transparent}
-#hero{animation:rise .7s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-#hero-ic .ic{filter:drop-shadow(0 8px 24px rgba(0,0,0,.25));animation:float 6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-6px)}}
-</style>
-<style>
-body.hdr-hide header{transform:translateY(-100%)}
-body.hdr-hide #rubs{top:0}
-body.hdr-hide .hgrp{top:0}
-#rubs{transition:top .32s cubic-bezier(.2,.8,.2,1);position:sticky;top:var(--hh,66px);z-index:400;background:rgba(8,16,40,.30);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--line)}
-#rubs .scroll{display:flex;gap:8px}
-#rubs a{flex:none;padding:0 14px;min-height:38px;display:inline-flex;align-items:center;border-radius:999px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700}
-#rubs a.on{background:var(--acc);color:#0b1433;border-color:var(--acc)}
-.sec{scroll-margin-top:130px}
-.h2i{display:flex;align-items:center;gap:10px;margin:0 0 12px}
-.h2i h2{margin:0}
-.h2i svg{width:22px;height:22px;color:var(--acc);flex:none}
-.page-h{padding:22px 0 4px}.page-h h1{font-size:34px;font-weight:800}
-</style>
 <main id="v-prev" class="wrap">
-  <div id="rubs"><div class="scroll">
-    <a href="#r-now" class="on">Résumé</a><a href="#r-per">Aujourd'hui · Demain</a><a href="#r-48">12 heures</a><a href="#r-det">Détails</a><a href="#r-courbe">Courbes</a>
-  </div></div>
   <div id="err" class="card hidden"></div>
 
-  <div class="sec" id="r-now">
-    <section id="hero" aria-live="polite">
-      <div id="hero-ic-w"><div class="glow" id="hero-glow"></div><div id="hero-ic"></div></div>
-      <div class="hn">
-        <div id="hero-t">--°</div>
-        <div><div id="hero-desc">Chargement…</div><div id="hero-ress" class="mute"></div></div>
-      </div>
-    </section>
-    <div class="card brief">
-      <div class="brief-h"><h2>En bref</h2><span class="cpill"><i id="conf-i"></i><b id="conf-v">–</b></span></div>
-      <ul id="brief"><li class="skel"></li><li class="skel" style="width:85%"></li><li class="skel" style="width:70%"></li></ul>
-      <div class="small mute" id="conf-txt"></div>
-    </div>
-  </div>
+  <section id="hero" aria-live="polite">
+    <div id="hero-t">--°</div>
+    <div id="hero-desc">Chargement…</div>
+    <div id="hero-ress"></div>
+    <dl id="hero-facts"></dl>
+  </section>
+  <nav id="rubs" aria-label="Rubriques"><div class="scroll">
+    <a href="#r-now" class="on">En bref</a><a href="#r-48">Heures</a><a href="#r-per">Moments</a><a href="#r-det">Détails</a><a href="#r-courbe">Courbes</a>
+  </div></nav>
+  <section class="card sec" id="r-now" style="--sc:var(--bleu)">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h7"/></svg><h2>En bref</h2><span class="sub">ta journée en quelques phrases</span></div>
+    <ul id="brief"><li class="skel"></li><li class="skel" style="width:85%"></li><li class="skel" style="width:70%"></li></ul>
+    <div class="conf"><span class="cpill"><i id="conf-i"></i><b id="conf-v">–</b></span><span id="conf-txt"></span></div>
+  </section>
 
   <div id="alerts" class="hidden"></div>
 
-  <div class="card hidden" id="nc-card">
+  <div class="card hidden" id="nc-card" style="--sc:var(--bleu)">
     <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><h2 id="nc-title">Pluie dans les 2 heures</h2></div>
     <div class="small mute" id="nc-txt"></div>
     <div id="nowcast-bars"></div>
     <div class="nc-axis" id="nc-axis"></div>
   </div>
 
-  <div class="card sec" id="r-per">
+  <div class="card sec" id="r-48" style="--sc:var(--violet)">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Heures</h2><span class="sub">les 12 prochaines</span></div>
+    <div class="band scroll"><div class="hcs" id="hours"></div></div>
+  </div>
+
+  <div class="card sec" id="r-per" style="--sc:var(--vert)">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M4.500 10.500l2 1.500M19.500 10.500l-2 1.500"/></svg><h2>Moments</h2><span class="sub">du matin à la nuit</span></div>
     <div class="seg per-seg" id="per-sel"><button data-p="0" aria-pressed="true">Aujourd'hui</button><button data-p="1" aria-pressed="false">Demain</button></div>
     <div id="periods"></div>
   </div>
 
-  <div class="card sec" id="r-48">
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Les 12 prochaines heures</h2></div>
-    <div class="band scroll"><div class="hcs" id="hours"></div></div>
-  </div>
-
-  <div class="card sec" id="r-det">
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l6-10 4 6 2-3 4 7z"/><circle cx="17" cy="6" r="2"/></svg><h2>En ce moment</h2></div>
+  <div class="card sec" id="r-det" style="--sc:var(--jaune)">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l6-10 4 6 2-3 4 7z"/><circle cx="17" cy="6" r="2"/></svg><h2>Détails</h2><span class="sub">en ce moment</span></div>
     <div id="viz"></div>
     <div id="tiles"></div>
   </div>
 
-  <div class="card sec" id="r-courbe">
-    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 4 8-9"/></svg><h2>Température et pluie sur 48 h</h2></div>
-    <div class="small mute" style="margin-bottom:6px">Trait jaune : le mélange. Zone bleutée : l'écart entre les modèles. Barres : pluie prévue.</div>
+  <div class="card sec" id="r-courbe" style="--sc:var(--orange)">
+    <div class="h2i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 4 8-9"/></svg><h2>Courbes</h2><span class="sub">température et pluie sur 48 h</span></div>
+    <div class="small mute" style="margin-bottom:6px">Le trait est notre prévision, la zone claire montre l’incertitude, les barres la pluie.</div>
     <svg id="chart" role="img" aria-label="Courbe de température sur 48 heures"></svg>
   </div>
+  <button class="lnk-src">Sources des données</button>
   <div id="hero-chips" class="hidden"></div>
 </main>
 
 <!-- ===== HEURES ===== -->
-<style>
-.hgrp{transition:top .32s cubic-bezier(.2,.8,.2,1);position:sticky;top:var(--hh,66px);z-index:5;padding:12px 4px 8px;font-family:'Red Hat Display';font-weight:800;font-size:17px;background:rgba(8,16,40,.0)}
-.hgrp span{background:rgba(9,17,44,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
-.hrow{display:grid;grid-template-columns:46px 40px 58px minmax(0,1fr) 74px;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
-.hrow:last-child{border-bottom:0}
-.hrow .tm{font-weight:700;font-size:15px}
-.hrow .ic{width:36px;height:36px}
-.hrow .tt{font-family:'Red Hat Display';font-weight:800;font-size:22px;line-height:1}
-.hrow .tt small{display:block;font:500 11px 'Red Hat Text';color:var(--mute);margin-top:3px}
-.hrow .rain{font-size:13px;color:var(--cool);display:flex;flex-direction:column;gap:3px}
-.hrow .rain .b{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
-.hrow .rain .b i{display:block;height:100%;background:linear-gradient(90deg,#9be7ff,#3b8fe8)}
-.hrow .wind{font-size:13px;text-align:right;line-height:1.3}
-.hrow .wind svg{width:13px;height:13px;vertical-align:-2px}
-.hrow .wind small{display:block;color:var(--mute);font-size:11px}
-.hrow.now{background:rgba(243,210,122,.12)}
-.hlist{padding:4px 0}
-.band{overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:4px 16px 10px;-webkit-overflow-scrolling:touch}
-.hcs,.dcs{display:flex;gap:10px;width:max-content}
-.hday{margin-bottom:8px}
-.hsum{display:flex;align-items:center;gap:8px;margin:-2px 4px 8px;font-size:14px}
-.hsum .ic{width:30px;height:30px}.hsum b{font-family:'Red Hat Display';font-size:20px}
-.hc{scroll-snap-align:start;width:68px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 3px;border-radius:16px;background:rgba(9,17,44,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);text-align:center}
-.hc.now{border-color:var(--acc);background:rgba(243,210,122,.16)}
-.hc.wet{border-color:rgba(111,211,220,.55)}
-.hc-h{font-weight:800;font-size:13px}
-.hc .ic{width:36px;height:36px}
-.hc-t{font-family:'Red Hat Display';font-weight:800;font-size:19px;line-height:1.05}
-.hc-f{font-size:10px;color:var(--mute)}
-.hc-p{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:34px}
-.hc-p .mm{font-size:11px;padding:1px 5px;gap:2px}.hc-p .mm svg{width:9px;height:9px}
-.hc-p small{font-size:10px;color:var(--cool)}
-.hc-w{display:flex;align-items:center;gap:2px;font-size:12px}.hc-w svg{width:11px;height:11px}.hc-w b{font-size:13px}.hc-w small{display:none}
-.hc-g{font-size:10px;color:var(--mute)}
-.hcs,.dcs{gap:6px}
-.hsum{margin:-4px 4px 6px;font-size:13px}.hsum .ic{width:24px;height:24px}.hsum b{font-size:17px}
-.hgrp{padding:8px 2px 6px;font-size:15px}.hgrp span{padding:4px 12px}.hgrp em{font-size:12px}
-#days-wrap{margin-top:4px}
-.dc{scroll-snap-align:start;width:80px;flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 8px;border-radius:18px;background:rgba(9,17,44,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);text-align:center;transition:border-color .2s}
-.dc.on{border-color:var(--acc);background:linear-gradient(180deg,rgba(243,210,122,.22),rgba(9,17,44,.45))}
-.dc-n{font-family:'Red Hat Display';font-weight:800;font-size:15px;text-transform:capitalize}
-.dc-d{font-size:10.5px;color:var(--mute);margin-top:-3px}
-.dc .ic{width:42px;height:42px}
-.wtag{display:inline-block;font-weight:800;font-size:11px;line-height:1.2;padding:3px 7px;border-radius:999px;color:var(--wc);background:color-mix(in srgb,var(--wc) 16%,transparent);border:1px solid color-mix(in srgb,var(--wc) 55%,transparent);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.wtag.big{font-size:14px;padding:4px 11px}
-.dc .wtag{margin:-2px 0 2px;white-space:normal;text-align:center;font-size:10.5px;padding:2px 6px;line-height:1.15}
-.pe .wtag{font-size:10.5px;padding:2px 6px}
-.hsum .wtag{margin-right:4px}
-.dd-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dd-h .ic{width:56px;height:56px}.dd-h .wtag{margin-top:4px}
-.dc-t{display:flex;flex-direction:column;align-items:center;line-height:1}.dc-t b{font-family:'Red Hat Display';font-size:21px;font-weight:800}.dc-t span{font-size:13px;color:var(--mute);font-weight:700;margin-top:2px}
-.dc-r{position:relative;width:80%;height:4px;border-radius:2px;background:rgba(255,255,255,.12);margin:2px 0}.dc-r i{position:absolute;top:0;bottom:0;border-radius:2px}
-.dc-p{min-height:20px;display:flex;flex-direction:column;align-items:center;gap:2px}.dc-p .mm{font-size:10.5px;padding:1px 5px;gap:2px}.dc-p .mm svg{width:8px;height:8px}.dc-p .mm+.mm{margin:0}
-.dc-s{font-size:10px;color:var(--cool);margin-top:-2px;min-height:12px}
-.dc-k{width:100%;display:flex;justify-content:space-between;align-items:center;padding:3px 4px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;color:var(--mute)}
-.dc-k b{display:inline-flex;align-items:center;gap:2px;color:var(--ink);font-size:11.5px}.dc-k svg{width:9px;height:9px}
-.dc-c{font-size:10px;color:var(--mute);display:flex;align-items:center;gap:4px;margin-top:2px}.dc-c .dot{width:7px;height:7px;border-radius:50%}
-#day-det .band{margin:0 -16px}
-#day-det .chip{font-size:13px;padding:4px 10px}
-#day-det h2{font-size:18px}
-</style>
 <main id="v-hours" class="wrap hidden">
-  <div class="page-h"><h1>Heure par heure</h1><div class="mute small">Faites glisser chaque journée · 3 jours au détail, puis toutes les 3 heures</div></div>
+  <div class="page-h"><h1>Heure par heure</h1><div class="mute small">Fais glisser chaque journée. Le vent en gros, ce sont les rafales.</div></div>
   <div id="hlist"></div>
 </main>
 
 <!-- ===== MONTAGNE ===== -->
 <main id="v-mont" class="wrap hidden">
-  <div class="page-h"><h1>Montagne</h1><div class="mute small">Du village aux sommets : températures, gel, neige et vent par altitude</div></div>
+  <div class="page-h"><h1>Montagne</h1><div class="mute small">Du village aux sommets : température, gel, neige et vent</div></div>
   <div class="card" id="r-mont">
         <div id="mont"></div>
   </div>
@@ -388,54 +123,19 @@ body.hdr-hide .hgrp{top:0}
 
 <!-- ===== 10 JOURS ===== -->
 <main id="v-days" class="wrap hidden">
-  <div class="page-h"><h1>10 jours</h1><div class="mute small" id="days-sub">Mélange des meilleurs modèles</div></div>
-  <div class="band scroll" id="days-wrap"><div class="dcs" id="days"></div></div>
-  <div class="small mute" style="margin:2px 4px 0">Faites glisser, touchez un jour pour le détail.</div>
-  <div class="card" id="day-det"></div>
+  <div class="page-h"><h1>10 jours</h1><div class="mute small" id="days-sub">Fais glisser, puis touche un jour. Le vent indiqué est celui des rafales.</div></div>
+  <div class="band scroll" id="days-band"><div id="days"></div></div>
+  <div id="day-det"></div>
 
-  <div class="card small mute" id="sources"></div>
+  <button class="lnk-src">Sources des données</button>
 </main>
 
 <!-- ===== RADAR ===== -->
-<style>
-#v-radar{position:fixed;inset:0;top:calc(65px + env(safe-area-inset-top));bottom:calc(64px + env(safe-area-inset-bottom));z-index:1}
-#map{position:absolute;inset:0;background:#0b1433}
-#rad-ctl{position:absolute;left:8px;right:8px;bottom:8px;z-index:600;background:rgba(9,17,44,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;padding:8px 12px 8px}
-#rad-ctl .row{display:flex;align-items:center;gap:12px}
-#rad-play{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#0b1433;box-shadow:0 4px 16px rgba(243,210,122,.4);display:grid;place-items:center;flex:none}
-#rad-play svg{width:18px;height:18px}
-#rad-range{flex:1;accent-color:var(--acc);height:36px}
-#rad-time{font-family:'Red Hat Display';font-weight:800;font-size:16px;min-width:62px;text-align:right;white-space:nowrap}
-#rad-top{position:absolute;top:8px;left:8px;right:56px;z-index:600;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
-#rad-top>*{pointer-events:auto}
-.seg{display:flex;background:rgba(9,17,44,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:2px;gap:2px}
-.seg button{padding:0 10px;min-height:34px;border-radius:9px;font-size:13px;font-weight:700;color:var(--mute)}
-.seg button[aria-pressed=true]{background:var(--acc);color:#0b1433}
-#rad-leg{margin-top:4px;font-size:11px}
-#rad-leg .bar{height:6px;border-radius:3px}
-.leg-l{display:flex;justify-content:space-between;color:var(--mute);margin:2px 0 1px}
-#rad-note{font-size:11px}
-.rad{transition:opacity .35s;filter:saturate(2.2) contrast(1.25) brightness(1.05) drop-shadow(0 0 .8px rgba(255,255,255,.95)) drop-shadow(0 0 .6px rgba(8,20,70,.9))}
-.ptip{background:rgba(9,17,44,.92)!important;color:#f3d27a!important;border:1px solid rgba(243,210,122,.6)!important;border-radius:10px!important;font:800 13px 'Red Hat Text',sans-serif!important;padding:3px 9px!important;box-shadow:0 4px 12px rgba(0,0,0,.35)!important}
-.ptip::before{display:none!important}
-.fcan{filter:saturate(1.15)}
-body.map-on #cities{display:none}
-body.map-on #cities+*{}
-.leaflet-container{font:12px 'Red Hat Text',sans-serif}
-.leaflet-control-attribution{background:rgba(11,20,51,.8)!important;color:var(--mute)!important}
-.leaflet-control-attribution a{color:var(--ink)!important}
-.shade{mix-blend-mode:multiply}
-.leaflet-control-layers{background:#16224f!important;color:#eef2ff!important;border:1px solid #26336a!important;border-radius:12px!important}
-.leaflet-control-layers-toggle{width:44px!important;height:44px!important;background-image:none!important;position:relative}
-.leaflet-control-layers-toggle::after{content:'Fond';position:absolute;inset:0;display:grid;place-items:center;font:700 12px 'Red Hat Text';color:#eef2ff}
-.leaflet-control-layers label{font-size:15px;padding:6px 2px}
-.leaflet-bar a{background:#16224f!important;color:#eef2ff!important;border-color:#26336a!important}
-</style>
 <section id="v-radar" class="hidden">
   <div id="map"></div>
   <div id="rad-top">
     <div class="seg" id="mode-sel"><button data-m="radar" aria-pressed="true">Radar</button><button data-m="h8" aria-pressed="false">8 h</button><button data-m="d4" aria-pressed="false">4 jours</button></div>
-    <div class="seg hidden" id="fl-sel"><button data-l="pr" aria-pressed="true">Pluie</button><button data-l="tp" aria-pressed="false">Temp.</button><button data-l="ws" aria-pressed="false">Vent</button><button data-l="cc" aria-pressed="false">Nuages</button></div>
+    <div class="seg hidden" id="fl-sel"><button data-l="pr" aria-pressed="true">Pluie</button><button data-l="tp" aria-pressed="false">Temp.</button><button data-l="ws" aria-pressed="false">Rafales</button><button data-l="cc" aria-pressed="false">Nuages</button></div>
   </div>
   <div id="rad-ctl">
     <div class="row"><button id="rad-play" aria-label="Lecture"></button>
@@ -446,17 +146,8 @@ body.map-on #cities+*{}
 </section>
 
 <!-- ===== LIEUX ===== -->
-<style>
-.abt{min-height:44px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:700;font-size:14px}
-.brand{display:flex;align-items:center;gap:14px;padding:22px 0 4px}.brand img{filter:drop-shadow(0 8px 20px rgba(0,0,0,.4))}
-#v-lieux .search{display:flex;gap:8px}
-#q{flex:1;font:16px 'Red Hat Text';color:var(--ink);background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:14px;padding:0 14px;min-height:48px}
-.res,.fav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 10px;border-radius:14px;min-height:52px}
-.res:hover,.fav:hover{background:var(--bg2)}
-.fav .x{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
-</style>
 <main id="v-lieux" class="wrap hidden">
-  <div class="brand"><img src="img/logo.webp" alt="" width="72" height="72"><div><div class="disp" style="font-size:28px;font-weight:800">Tramontane</div><div class="small mute">La météo qui croise les meilleurs modèles</div></div></div>
+  <div class="brand"><img src="img/logo.webp" alt="" width="72" height="72"><div><div class="disp" style="font-size:28px;font-weight:800">Tramontane</div><div class="small mute">La météo du village aux sommets</div></div></div>
   <div class="card">
     <h2>Chercher un lieu</h2>
     <form class="search" id="f-q"><input id="q" type="search" placeholder="Ville, village, station…" autocomplete="off" enterkeyhint="search"><button class="ibtn" type="submit" aria-label="Chercher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></form>
@@ -473,10 +164,9 @@ body.map-on #cities+*{}
   </div>
   <div class="card about">
     <h2>À propos de Tramontane</h2>
-    <p class="small" style="margin:0 0 10px">Tramontane croise les meilleurs modèles de prévision du monde (Météo-France AROME et ARPEGE, ECMWF et son IA AIFS, ICON, ICON-CH1, Met Office, GFS). Chaque modèle compte là où il est le plus juste, un modèle trop éloigné des autres est écarté, et les probabilités de pluie viennent des 51 scénarios de l’ensemble ECMWF.</p>
     <div class="legend-l small">
-      <div><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#4fc1c6"></span>Confiance élevée : les modèles sont d’accord</div>
-      <div><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#f7e463"></span>Confiance moyenne : ils hésitent un peu</div>
+      <div><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#4fc1c6"></span>Confiance élevée : la prévision est sûre</div>
+      <div><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#f7e463"></span>Confiance moyenne : ça peut encore bouger</div>
       <div><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#e8452c"></span>Confiance faible : prévision incertaine</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
@@ -485,24 +175,14 @@ body.map-on #cities+*{}
       <button class="abt" id="ab-upd">Rechercher une mise à jour</button>
     </div>
     <div class="small mute" style="margin-top:10px" id="ab-ver"></div>
+    <details id="src"><summary>Sources et modèles</summary>
+    <p class="small" style="margin:0 0 10px">Tramontane croise les meilleurs modèles de prévision du monde (Météo-France AROME et ARPEGE, ECMWF et son IA AIFS, ICON, ICON-CH1, Met Office, GFS). Chaque modèle compte là où il est le plus juste, un modèle trop éloigné des autres est écarté, et les probabilités de pluie viennent des 51 scénarios de l’ensemble ECMWF.</p>
+      <div class="small mute" id="sources"></div>
+    </details>
   </div>
 </main>
 
 <!-- ===== PRÉSENTATION (premier lancement) ===== -->
-<style>
-#onb{position:fixed;inset:0;z-index:4000;background:radial-gradient(120% 80% at 50% 10%,#1d3f8c 0%,#0b1433 55%,#050a1f 100%);display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
-#onb .st{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;animation:fadein .4s ease-out}
-#onb img.lg{width:min(62vw,260px);height:auto;filter:drop-shadow(0 18px 40px rgba(0,0,0,.5))}
-#onb h1{font-size:30px;font-weight:800}#onb p{margin:0;color:var(--mute);font-size:16px;max-width:30em}
-#onb .ics{display:flex;gap:10px;justify-content:center}#onb .ics img{width:62px;height:62px}
-#onb .steps{text-align:left;display:grid;gap:10px;max-width:24em}
-#onb .steps div{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
-#onb .steps b{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--acc);color:#0b1433}
-#onb .dots{display:flex;gap:6px;justify-content:center;margin:10px 0}#onb .dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}#onb .dots i.on{background:var(--acc);width:22px;border-radius:4px}
-#onb .go{min-height:54px;border-radius:16px;background:var(--acc);color:#0b1433;font-weight:800;font-size:17px;box-shadow:0 8px 24px rgba(243,210,122,.35)}
-#onb .sk{min-height:44px;color:var(--mute);font-weight:700}
-.legend-l{display:grid;gap:8px;text-align:left}.legend-l div{display:flex;align-items:center;gap:10px;font-size:15px}
-</style>
 <div id="onb" class="hidden" role="dialog" aria-modal="true" aria-label="Présentation de Tramontane">
   <div class="st" id="onb-st"></div>
   <div class="dots" id="onb-dots"></div>
@@ -511,30 +191,13 @@ body.map-on #cities+*{}
 </div>
 
 <!-- ===== DÉTAIL JOUR ===== -->
-<style>
-#sheet{position:fixed;inset:0;z-index:2000;background:rgba(5,10,28,.7);display:flex;align-items:flex-end;justify-content:center}
-#sheet .in{background:var(--solid);border:1px solid var(--line);border-radius:24px 24px 0 0;width:100%;max-width:760px;max-height:88vh;overflow:auto;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}
-td.name small{display:block;color:var(--mute);font-size:12px}
-tr.mix td{color:var(--acc);font-weight:700}
-</style>
 <div id="sheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="in">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><h2 id="sh-t" style="margin:0;flex:1">Jour</h2><button class="ibtn" id="sh-x" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="sh-body"></div>
 </div></div>
 
 <!-- ===== NAVIGATION ===== -->
-<style>
-nav{position:fixed;left:0;right:0;bottom:0;z-index:1500;background:rgba(8,16,40,.72);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px 6px max(4px,calc(env(safe-area-inset-bottom) - 18px))}
-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;border-radius:14px;font-size:10.5px;white-space:nowrap;font-weight:700;color:var(--mute);letter-spacing:-.01em;transition:background .2s,color .2s}
-nav button svg{width:24px;height:24px}
-nav button[aria-current=page]{color:var(--acc);background:rgba(243,210,122,.13)}
-nav button[aria-current=page] svg{filter:drop-shadow(0 0 8px rgba(243,210,122,.55))}
-nav button:active{transform:scale(.95)}
-</style>
-<nav>
+<nav id="tabs" aria-label="Navigation principale">
   <button data-v="prev" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M2 9H1M4 4l1 1M17 9h-1M14 4l-1 1M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3 3 0 0 0 8 20z"/></svg>Aujourd'hui</button>
   <button data-v="hours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Heures</button>
   <button data-v="days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>10 jours</button>
@@ -544,6 +207,6 @@ nav button:active{transform:scale(.95)}
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=5.1"></script>
+<script src="app.js?v=6.0"></script>
 </body>
 </html>
