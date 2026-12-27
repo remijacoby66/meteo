@@ -1,13 +1,25 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '6.0';
+const VERSION = '6.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+/* Prévisions gardées pour le hors-ligne : environ 300 Ko par lieu. On garde les 6 derniers lieux,
+   sinon la mémoire du téléphone se remplit et même les favoris ne s'enregistrent plus. */
+const CACHE_MAX = 6;
+function saveCache(key, pack) {
+  const idx = LS.get('mm_cachidx', {}); idx[key] = pack.at;
+  const old = Object.keys(localStorage).filter(k => k.startsWith('mm_cache_') && k !== key).sort((a, b) => (idx[a] || 0) - (idx[b] || 0));
+  const drop = () => { const k = old.shift(); localStorage.removeItem(k); delete idx[k]; };
+  while (old.length > CACHE_MAX - 1) drop();
+  const txt = JSON.stringify(pack);
+  for (;;) { try { localStorage.setItem(key, txt); break; } catch (e) { if (!old.length) break; drop(); } }
+  LS.set('mm_cachidx', idx);
+}
 
 /* ---------- Modèles et poids ----------
    Poids = confiance qu'on accorde au modèle. AROME (1,3 km) est le meilleur à courte échéance
@@ -122,8 +134,10 @@ const CLOUD = (y = 0, c = '#eef2ff') => `<path transform="translate(0 ${y})" d="
 const DROPS = (n, c = '#4fc1c6') => `<g stroke="${c}" stroke-width="3" stroke-linecap="round">${[22, 32, 42].slice(0, n).map(x => `<path d="M${x} 54l-3 7"/>`).join('')}</g>`;
 const FLAKES = '<g fill="#eef2ff">' + [22, 32, 42].map((x, i) => `<circle cx="${x - 2}" cy="${57 + (i % 2) * 3}" r="2.6"/>`).join('') + '</g>';
 const IMG = { clear: 'soleil', partly: 'soleil-nuage', cloudy: 'nuageux', overcast: 'nuageux', fog: 'brouillard', drizzle: 'averses', rain: 'pluie', heavy: 'pluie', snow: 'neige', sleet: 'neige', storm: 'orage', wind: 'vent' };
+const IMG_N = { clear: 'nuit-claire', partly: 'nuit-nuages', drizzle: 'nuit-averses' }; // la nuit, la lune remplace le soleil
+const imgOf = (kind, night) => (night && IMG_N[kind]) || IMG[kind];
 function ic(kind, night) {
-  if (!(night && (kind === 'clear' || kind === 'partly')) && IMG[kind]) return `<img class="ic" src="img/${IMG[kind]}.webp" alt="" decoding="async">`;
+  if (imgOf(kind, night)) return `<img class="ic" src="img/${imgOf(kind, night)}.webp" alt="" decoding="async">`;
   return icSvg(kind, night);
 }
 function icSvg(kind, night) {
@@ -162,9 +176,12 @@ function kindOf(o) {
 }
 
 /* ---------- Téléchargement ---------- */
-async function getJSON(url) {
-  const r = await fetch(url);
-  const j = await r.json().catch(() => ({}));
+async function getJSON(url, ms = 12000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); // sans réponse, on abandonne au lieu d'attendre sans fin
+  let r, j;
+  try { r = await fetch(url, { signal: ac.signal }); j = await r.json().catch(e => { if (ac.signal.aborted) throw e; return {}; }); }
+  catch (e) { throw ac.signal.aborted ? new Error('le service météo met trop de temps à répondre') : e; }
+  finally { clearTimeout(t); }
   if (!r.ok || j.error) {
     const why = String(j.reason || '');
     if (r.status === 429 || /limit exceeded/i.test(why)) throw new Error('le service météo est saturé pour cette connexion, réessaie dans un moment');
@@ -371,39 +388,51 @@ const confCol = c => (c >= 75 ? '#4fc1c6' : c >= 50 ? '#f7e463' : '#e8452c');
 
 /* ---------- Chargement ---------- */
 let loading = null;
+/* Un seul chargement compte : le dernier demandé. Si on change de ville en cours de route,
+   la réponse de l'ancienne ville est gardée en mémoire mais jamais affichée. */
+let loadingFor = null, loadSeq = 0;
 function load(force) {
   if (!place) { show('lieux'); return Promise.resolve(); }
-  if (loading) return loading;
-  loading = doLoad(force).finally(() => { loading = null; });
-  return loading;
+  if (loading && same(loadingFor, place)) return loading;
+  const p = place, seq = ++loadSeq;
+  loadingFor = p;
+  const job = doLoad(force, p, () => seq === loadSeq).finally(() => { if (loading === job) loading = null; });
+  return loading = job;
 }
-async function doLoad(force) {
+async function doLoad(force, p, actuel) {
   $('err').classList.add('hidden');
-  const key = 'mm_cache_' + place.lat.toFixed(3) + '_' + place.lon.toFixed(3);
+  const key = 'mm_cache_' + p.lat.toFixed(3) + '_' + p.lon.toFixed(3);
   const c = LS.get(key, null);
+  const setMt = v => { if (actuel()) mtState = v; };
   try {
     let pack;
     if (!force && c && Date.now() - c.at < 10 * 60e3) {
       pack = c;
       // anciennes prévisions enregistrées sans la montagne : on va la chercher à part
-      if (!c.mt && c.raw && c.raw[0]) { mtState = 'loading'; fetchMountain(place, c.raw[0].elev).then(mt => { c.mt = mt; LS.set(key, c); mtState = 'ok'; renderMountain(mt); }).catch(e => { mtState = 'err:' + e.message; renderMountain(null); }); }
+      if (!c.mt && c.raw && c.raw[0]) { setMt('loading'); fetchMountain(p, c.raw[0].elev).then(mt => { c.mt = mt; saveCache(key, c); if (actuel()) { mtState = 'ok'; renderMountain(mt); } }).catch(e => { if (actuel()) { mtState = 'err:' + e.message; renderMountain(null); } }); }
     }
     else {
       if (c) render(c); // affiche l'ancien en attendant
+      else if (D) { // autre ville encore à l'écran : on l'estompe pour ne pas la confondre avec la nouvelle
+        document.body.classList.add('attente');
+        $('lieu-nom').textContent = p.name; $('lieu-sub').textContent = p.sub || ''; $('hero-t').textContent = '--°';
+      }
       $('hero-desc').textContent = 'Mise à jour…';
-      const res = await Promise.allSettled(MODELS.map(m => fetchModel(m, place)));
+      const res = await Promise.allSettled(MODELS.map(m => fetchModel(m, p)));
       const raw = res.filter(r => r.status === 'fulfilled').map(r => r.value);
       if (!raw.length) throw new Error(res[0].reason?.message || 'le service météo ne répond pas');
-      mtState = 'loading';
-      const [base, nc, ens, mt] = await Promise.all([fetchBase(place).catch(() => null), fetchNowcast(place).catch(() => null), fetchEns(place).catch(() => null), fetchMountain(place, raw[0].elev).catch(e => { mtState = 'err:' + e.message; return null; })]);
-      if (mt) mtState = 'ok';
+      setMt('loading');
+      let mtErr = null;
+      const [base, nc, ens, mt] = await Promise.all([fetchBase(p).catch(() => null), fetchNowcast(p).catch(() => null), fetchEns(p).catch(() => null), fetchMountain(p, raw[0].elev).catch(e => { mtErr = e; return null; })]);
+      setMt(mtErr ? 'err:' + mtErr.message : 'ok');
       pack = { at: Date.now(), raw, base, nc, ens, mt };
-      LS.set(key, pack);
+      saveCache(key, pack);
     }
-    render(pack);
+    if (actuel()) render(pack);
   } catch (e) {
-    if (c) { render(c); err('Pas de connexion : affichage des dernières prévisions enregistrées (' + new Date(c.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ').'); }
-    else err('Impossible de charger la météo : ' + e.message);
+    if (!actuel()) return;
+    if (c) { render(c); err('Mise à jour impossible : affichage des dernières prévisions enregistrées (' + new Date(c.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ').'); }
+    else { $('hero-desc').textContent = 'Météo indisponible'; err('Impossible de charger la météo : ' + e.message + '. Touche le bouton Actualiser en haut pour réessayer.'); }
   }
 }
 function err(t) { const e = $('err'); e.textContent = t; e.classList.remove('hidden'); }
@@ -417,6 +446,7 @@ function isNight(t, day) {
 }
 function render(pack) {
   D = blend(pack.raw, pack.base, pack.ens);
+  document.body.classList.remove('attente');
   D.nc = pack.nc; D.at = pack.at;
   const H = D.H, nk = nowKey(D.off);
   let i0 = H.findIndex(o => o.t.slice(0, 13) === nk); if (i0 < 0) i0 = 0;
@@ -424,7 +454,7 @@ function render(pack) {
   const dayOf = t => D.days.find(d => d.d === t.slice(0, 10));
 
   $('lieu-nom').textContent = place.name;
-  $('lieu-sub').textContent = [place.sub, D.elev != null ? Math.round(D.elev) + ' m' : ''].filter(Boolean).join(' · ');
+  $('lieu-sub').textContent = [D.elev != null ? Math.round(D.elev) + ' m' : '', place.sub].filter(Boolean).join(' · ');
 
   // Héros
   $('hero-t').textContent = r0(cur.temp) + '°';
@@ -1150,8 +1180,8 @@ async function loadGrid() {
   const lats = [], lons = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { lats.push((la0 + j * dla).toFixed(3)); lons.push((lo0 + i * dlo).toFixed(3)); }
   try {
-    const r = await fetch(`${API}?latitude=${lats.join(',')}&longitude=${lons.join(',')}&hourly=precipitation,snowfall,temperature_2m,wind_gusts_10m,wind_direction_10m,cloud_cover&forecast_days=5&timezone=auto`);
-    let j = await r.json(); if (!Array.isArray(j)) { if (j.error) throw new Error(j.reason); j = [j]; }
+    let j = await getJSON(`${API}?latitude=${lats.join(',')}&longitude=${lons.join(',')}&hourly=precipitation,snowfall,temperature_2m,wind_gusts_10m,wind_direction_10m,cloud_cover&forecast_days=5&timezone=auto`, 25000);
+    if (!Array.isArray(j)) j = [j];
     const times = j[0].hourly.time, T = times.length, n = j.length, mk = () => new Float32Array(n * T);
     const g = { nx: N, ny: N, la0, lo0, dla, dlo, T, times, off: j[0].utc_offset_seconds || 0, pr: mk(), sn: mk(), tp: mk(), ws: mk(), wd: mk(), cc: mk(), c: [place.lat, place.lon] };
     const keys = { pr: 'precipitation', sn: 'snowfall', tp: 'temperature_2m', ws: 'wind_gusts_10m', wd: 'wind_direction_10m', cc: 'cloud_cover' };
@@ -1331,7 +1361,7 @@ $('btn-refresh').addEventListener('click', async () => {
 });
 function renderDrop() {
   const d = $('drop');
-  d.innerHTML = stars.map((s, i) => { const sm = LS.get(sumKey(s), null); return `<button class="dd${same(s, place) ? ' on' : ''}" data-d="${i}">${sm ? `<img src="img/${esc(IMG[sm.k] || 'soleil-nuage')}.webp" alt="">` : '<span class="ph"></span>'}<span class="nm"><b>${s.gps ? '◎ ' : ''}${esc(s.name)}</b><small>${esc(s.sub || '')}</small></span>${sm ? `<b class="tp">${esc(sm.t)}°</b>` : ''}</button>`; }).join('') +
+  d.innerHTML = stars.map((s, i) => { const sm = LS.get(sumKey(s), null); return `<button class="dd${same(s, place) ? ' on' : ''}" data-d="${i}">${sm ? `<img src="img/${esc(imgOf(sm.k, sm.n) || 'soleil-nuage')}.webp" alt="">` : '<span class="ph"></span>'}<span class="nm"><b>${s.gps ? '◎ ' : ''}${esc(s.name)}</b><small>${esc(s.sub || '')}</small></span>${sm ? `<b class="tp">${esc(sm.t)}°</b>` : ''}</button>`; }).join('') +
     `<div class="dd-act"><button id="dd-gps">◎ Ma position</button><button id="dd-add">＋ Ajouter une ville</button><button id="dd-man">Gérer</button></div>`;
 }
 function toggleDrop(on) {

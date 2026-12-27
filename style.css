@@ -214,3 +214,6 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .seg button{white-space:nowrap}.brand .mute{color:#fff;text-shadow:0 1px 8px rgba(4,22,50,.8)}
 .hc-w b{font:700 19px/1.3 'Red Hat Display',sans-serif}.g2 b,span.g2{color:#ffa45c}.g3 b,span.g3{color:#ff7d6b}.g2 svg{color:#ffa45c}.g3 svg{color:#ff7d6b}
 #hero-facts b span{font:inherit;color:inherit}#hero-facts b span.g2{color:#ffb67d}#hero-facts b span.g3{color:#ff9385}
+.mt-h{text-wrap:balance}
+/* Changement de ville : l'ancienne prévision s'estompe en attendant la nouvelle */
+main>.card,#hero-facts,#hero-ress{transition:opacity .2s}.attente main>.card,.attente #hero-facts,.attente #hero-ress{opacity:.25}
