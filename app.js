@@ -1,7 +1,7 @@
 /* Tramontane — prévisions croisées multi-modèles + radar
    Données : Open-Meteo (modèles Météo-France, ECMWF, DWD, Met Office, NOAA), RainViewer (radar). */
 {
-const VERSION = '6.1';
+const VERSION = '7.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
@@ -479,11 +479,12 @@ function render(pack) {
     (today && (today.pr >= 0.1 || today.sn >= 0.3) ? `<span class="chip tot">Aujourd’hui ${mmBadge(today.pr, today.sn, true)}</span>` : '') +
     chips.filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
 
-  $('hero-facts').innerHTML = [
+  $('hero-facts').innerHTML = faits([
     ['Rafales', `${ARROW(cur.wd)}<span class="${gc(cur.wg)}">${r0(cur.wg)}</span><small>km/h</small>`, `vent moyen ${r0(cur.ws)}`],
     sn24 >= 0.3 ? ['Neige', `${r1(sn24)}<small>cm</small>`, 'sur 24 h'] : ['Pluie', pr24 >= 0.1 ? `${r1(pr24)}<small>mm</small>` : 'Aucune', 'sur 24 h'],
-    ['Humidité', `${r0(cur.rh)}<small>%</small>`, cur.rh >= 90 ? 'air saturé' : cur.rh <= 35 ? 'air sec' : 'normale']
-  ].map(([k, v, t]) => `<div><dt>${k}</dt><dd><b>${v}</b><span>${t}</span></dd></div>`).join('');
+    ['Humidité', `${r0(cur.rh)}<small>%</small>`, cur.rh >= 90 ? 'air saturé' : cur.rh <= 35 ? 'air sec' : 'normale']]);
+  { const m = ['hero-t', 'hero-desc', 'hero-ress', 'hero-facts'].map(id => [id, $(id).innerHTML]);
+    heroMaintenant = () => { m.forEach(([id, h]) => { $(id).innerHTML = h; }); setSky(cur, today); }; }
 
   // Confiance (24 h à venir)
   const sdT = wmean(next24.map(o => [o.tsd, 1])) || 0;
@@ -496,6 +497,7 @@ function render(pack) {
   renderPeriods(perSel, i0, dayOf);
 
   setSky(cur, today);
+  paysage(H.slice(i0, i0 + 25), dayOf);
   renderHours(i0, dayOf);
   // Pluie dans l'heure
   renderNowcast();
@@ -521,6 +523,76 @@ function render(pack) {
     `<br>Comment c'est calculé : chaque modèle compte selon l'échéance où il est le meilleur (AROME et ICON-CH1 à moins de 2 jours, ECMWF et son IA AIFS au-delà). Pour le vent, les modèles fins qui voient le relief comptent encore plus. Un modèle trop éloigné des autres est mis de côté. La pluie mélange moyenne et médiane pour ne pas suivre un modèle isolé.` +
     (D.ens ? `<br>Probabilités : 51 scénarios de l’ensemble ECMWF.` : '') + `<br>Mise à jour : ${new Date(D.at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.` +
     `<br>Données : <a href="https://open-meteo.com/" style="color:var(--ink)">Open-Meteo.com</a> (CC BY 4.0), Météo-France, ECMWF, DWD, Met Office, NOAA. Radar : <a href="https://www.rainviewer.com/" style="color:var(--ink)">RainViewer</a>. Version ${VERSION}.`;
+}
+
+/* ---------- La montagne des 24 heures ----------
+   La ligne de crête est la courbe des températures. On fait glisser le doigt dessus :
+   le ciel, le soleil ou la lune, le vent et tous les chiffres passent à l'heure choisie. */
+let pay = null;
+function paysage(hs, dayOf) {
+  pay = { hs, dayOf, k: 0 };
+  dessinePaysage();
+  $('hero-now').classList.add('hidden');
+}
+function dessinePaysage() {
+  if (!pay || !pay.hs.length) return;
+  const { hs, dayOf } = pay, sv = $('crete'), W = $('hero').clientWidth + 40, n = hs.length, HT = 330;
+  if (W < 100) return;
+  const ts = hs.map(o => o.temp), hi = Math.max(...ts), lo = Math.min(...ts), sp = Math.max(5, hi - lo), mid = (hi + lo) / 2;
+  const X = k => 24 + (W - 48) * k / Math.max(1, n - 1), Y = t => 78 - (t - mid) / sp * 88;
+  const P = hs.map((o, k) => [X(k), Y(o.temp)]), f = v => v.toFixed(1);
+  pay.P = P;
+  const crete = P.map(p => f(p[0]) + ' ' + f(p[1])).join('L'), sol = `M-1500 ${f(P[0][1] + 24)}L-60 ${f(P[0][1] + 10)}L${crete}L${W + 60} ${f(P[n - 1][1] + 10)}L${W + 1500} ${f(P[n - 1][1] + 24)}V${HT}H-1500Z`;
+  // facettes : chaque versant prend la lumière ou l'ombre
+  const fac = P.slice(1).map((b, i) => { const a = P[i], d = b[1] - a[1], bas = 46 + (i * 37) % 52; return `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(b[0] - 9 + (i * 13) % 20)} ${f(b[1] + bas)}L${f(a[0] - 4)} ${f(a[1] + bas * .5)}Z" fill="${d > 0 || (d === 0 && i % 2) ? '#04121f' : '#fff'}" opacity="${i % 2 ? .1 : .19}"/>`; }).join('');
+  const nuit = hs.map((o, k) => isNight(o.t, dayOf(o.t)) ? `<rect x="${f(X(k - .5))}" y="0" width="${f(X(1) - X(0) + .6)}" height="${HT}"/>` : '').join('');
+  const pluie = hs.map((o, k) => { const q = o.pr + o.snow; if (q < 0.1) return ''; const h = Math.min(96, 22 + q * 26); return `<rect class="${o.snow > 0.05 ? 'sn' : 'pl'}" x="${f(X(k) - 4)}" y="${f(P[k][1] - h)}" width="8" height="${f(h)}" rx="4"/>`; }).join('');
+  const kh = ts.indexOf(hi), kl = ts.indexOf(lo), lab = (k, t) => `<text class="pt" x="${f(Math.max(30, Math.min(W - 30, X(k))))}" y="${f(P[k][1] - 13)}">${r0(t)}°</text>`;
+  const rep = []; for (let k = 2; k < n - 1; k += 4) rep.push(k);
+  sv.setAttribute('viewBox', `0 0 ${W} ${HT}`);
+  sv.innerHTML = `<defs><linearGradient id="gt" gradientUnits="userSpaceOnUse" x1="${X(0)}" x2="${X(n - 1)}" y1="0" y2="0">${hs.map((o, k) => `<stop offset="${(k / (n - 1)).toFixed(3)}" stop-color="${tColor(o.temp)}"/>`).join('')}</linearGradient>
+    <linearGradient id="gf" x1="0" x2="0" y1="0" y2="1"><stop offset=".08" stop-color="#071a29" stop-opacity=".1"/><stop offset=".62" stop-color="#071a29"/></linearGradient>
+    <linearGradient id="gp" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#bfe6ff" stop-opacity="0"/><stop offset="1" stop-color="#d9f1ff"/></linearGradient><clipPath id="cs"><path d="${sol}"/></clipPath></defs>
+    ${pluie}<path d="${sol}" fill="url(#gt)"/><g clip-path="url(#cs)">${fac}<g fill="#030b1c" opacity=".42">${nuit}</g><rect x="-1500" y="0" width="${W + 3000}" height="${HT}" fill="url(#gf)"/></g>
+    <path d="M${crete}" class="ligne"/>${kh > 1 && kh < n - 1 ? lab(kh, hi) : ''}${kl !== kh && kl > 1 && Math.abs(kl - kh) > 2 ? lab(kl, lo) : ''}
+    <g id="curseur"><path d="M0 0V${HT}" class="fil"/><circle r="10"/><circle r="4.5" class="c"/></g>`;
+  $('reperes').innerHTML = rep.map(k => `<div style="left:${(X(k) / W * 100).toFixed(2)}%">${ic(hs[k].kind, isNight(hs[k].t, dayOf(hs[k].t)))}<span>${hh(hs[k].t)}</span></div>`).join('');
+  curseur();
+}
+function curseur() {
+  const [x, y] = pay.P[pay.k], c = $('curseur'), o = pay.hs[pay.k];
+  c.setAttribute('transform', `translate(${x.toFixed(1)} 0)`);
+  c.querySelectorAll('circle').forEach(e => e.setAttribute('cy', y.toFixed(1)));
+  c.querySelector('.fil').setAttribute('d', `M0 ${y.toFixed(1)}V200`);
+  const g = $('glisse'); g.setAttribute('aria-valuemax', pay.hs.length - 1); g.setAttribute('aria-valuenow', pay.k);
+  g.setAttribute('aria-valuetext', `${hh(o.t)}, ${r0(o.temp)} degrés, rafales ${r0(o.wg)} km/h`);
+}
+function voirHeure(k) {
+  k = Math.max(0, Math.min(pay.hs.length - 1, k)); if (k === pay.k) return;
+  pay.k = k; LS.set('mm_glisse', 1); $('glisse-aide').classList.add('hidden');
+  if (k === 0) { const y = scrollY; heroMaintenant(); $('hero-now').classList.add('hidden'); curseur(); scrollTo(0, y); return; }
+  const o = pay.hs[k], jour = pay.dayOf(o.t), nt = isNight(o.t, jour), dem = o.t.slice(0, 10) !== pay.hs[0].t.slice(0, 10);
+  $('hero-t').textContent = r0(o.temp) + '°';
+  $('hero-desc').textContent = nt && o.kind === 'clear' ? 'Ciel clair' : weatherWord(o.kind, o.cloud)[0];
+  $('hero-ress').textContent = `${dem ? 'Demain' : 'Aujourd’hui'} à ${+o.t.slice(11, 13)} h, ressenti ${r0(o.feels)}°`;
+  $('hero-facts').innerHTML = faits([
+    ['Rafales', `${ARROW(o.wd)}<span class="${gc(o.wg)}">${r0(o.wg)}</span><small>km/h</small>`, `vent moyen ${r0(o.ws)}`],
+    o.snow >= 0.1 ? ['Neige', `${r1(o.snow)}<small>cm</small>`, 'sur l’heure'] : ['Pluie', o.pr >= 0.1 ? `${r1(o.pr)}<small>mm</small>` : 'Aucune', 'sur l’heure'],
+    ['Humidité', `${r0(o.rh)}<small>%</small>`, o.rh >= 90 ? 'air saturé' : o.rh <= 35 ? 'air sec' : 'normale']]);
+  setSky(o, jour); $('hero-now').classList.remove('hidden'); curseur();
+}
+const faits = l => l.map(([k, v, t]) => `<div><dt>${k}</dt><dd><b>${v}</b><span>${t}</span></dd></div>`).join('');
+let heroMaintenant = () => {};
+{
+  const g = $('glisse'); let on = false;
+  const va = e => { const b = g.getBoundingClientRect(); if (pay) voirHeure(Math.round((e.clientX - b.left - 24) / (b.width - 48) * (pay.hs.length - 1))); };
+  g.addEventListener('pointerdown', e => { on = true; try { g.setPointerCapture(e.pointerId); } catch (x) {} va(e); });
+  g.addEventListener('pointermove', e => { if (on) va(e); });
+  ['pointerup', 'pointercancel'].forEach(v => g.addEventListener(v, () => { on = false; }));
+  g.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d && pay) { e.preventDefault(); voirHeure(pay.k + d); } });
+  $('hero-now').addEventListener('click', () => voirHeure(0));
+  if (LS.get('mm_glisse', 0)) $('glisse-aide').classList.add('hidden');
+  let w = 0; new ResizeObserver(() => { const v = $('hero').clientWidth; if (v && v !== w) { w = v; dessinePaysage(); } }).observe($('hero'));
 }
 
 function renderNowcast() {
@@ -701,7 +773,7 @@ function setSky(cur, today) {
     rain: ['drizzle', 'rain', 'heavy', 'storm', 'sleet'].includes(k) ? (k === 'heavy' || k === 'storm' ? 2 : k === 'drizzle' ? 0.5 : 1) : 0,
     snow: ['snow', 'sleet'].includes(k) ? (k === 'snow' ? 1 : 0.5) : 0,
     clouds: { wind: 1, clear: 0, partly: 2, cloudy: 4, overcast: 6, fog: 6, drizzle: 5, rain: 5, heavy: 6, storm: 6, snow: 5, sleet: 5 }[k] ?? 2,
-    storm: k === 'storm', night
+    storm: k === 'storm', night, wind: cur.wg || 0, wd: cur.wd ?? 315
   });
 }
 /* Soleil ou lune à sa place dans le ciel, et nuages selon le temps */
@@ -722,13 +794,15 @@ function scene(cur, today, night, k) {
 const FX = (() => {
   const cv = $('fx'), cx = cv.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W = 0, Hh = 0, dpr = 1, st = {}, parts = [], clouds = [], stars = [], raf = 0, paused = false, flash = 0, nextFlash = 0;
+  let W = 0, Hh = 0, dpr = 1, st = {}, parts = [], clouds = [], stars = [], vents = [], raf = 0, paused = false, flash = 0, nextFlash = 0;
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth || innerWidth; Hh = cv.clientHeight || 500; cv.width = W * dpr; cv.height = Hh * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); build(); }
   function build() {
     stars = st.stars ? Array.from({ length: Math.round(W * Hh / 5000) }, () => ({ x: Math.random() * W, y: Math.random() * Hh * 0.7, r: Math.random() * 1.3 + 0.3, p: Math.random() * 6 })) : [];
     const nr = Math.round((st.rain || 0) * W / 4), ns = Math.round((st.snow || 0) * W / 6);
     parts = [...Array.from({ length: nr }, () => ({ k: 'r', x: Math.random() * W, y: Math.random() * Hh, v: 9 + Math.random() * 7, l: 10 + Math.random() * 14 })),
              ...Array.from({ length: ns }, () => ({ k: 's', x: Math.random() * W, y: Math.random() * Hh, v: 0.6 + Math.random() * 1.2, r: 1.2 + Math.random() * 2.4, p: Math.random() * 6 }))];
+    const nw = st.wind >= 25 ? Math.min(26, Math.round(st.wind / 3.4)) : 0; // le vent se voit : plus il souffle, plus il y a de filets, et plus ils vont vite
+    vents = Array.from({ length: nw }, () => ({ x: Math.random() * W, y: 90 + Math.random() * (Hh - 330), l: 60 + Math.random() * 120, v: st.wind / 14 * (.7 + Math.random() * .6), p: Math.random() * 6, a: .16 + Math.random() * .3 }));
     clouds = Array.from({ length: st.clouds || 0 }, (_, i) => ({ x: Math.random() * W, y: 40 + Math.random() * Hh * 0.45, s: 120 + Math.random() * 180, v: 0.08 + Math.random() * 0.18, a: st.night ? 0.05 : 0.09 }));
   }
   function frame(tm) {
@@ -742,6 +816,13 @@ const FX = (() => {
         g.addColorStop(0, `rgba(255,255,255,${c.a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
         cx.fillStyle = g; cx.fillRect(c.x + dx - c.s, c.y + dy - c.s, c.s * 2, c.s * 2);
       }
+    }
+    const sens = Math.sin((st.wd || 0) * Math.PI / 180) > 0 ? -1 : 1; cx.lineCap = 'round';
+    for (const v of vents) {
+      v.x += v.v * sens; if (sens > 0 ? v.x - v.l > W : v.x + v.l < 0) { v.x = sens > 0 ? -v.l * .2 : W + v.l * .2; v.y = 90 + Math.random() * (Hh - 330); }
+      const q = v.x - v.l * sens, o = Math.sin(tm / 700 + v.p) * 5, g = cx.createLinearGradient(q, 0, v.x, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,255,255,${v.a})`);
+      cx.strokeStyle = g; cx.lineWidth = 1.8; cx.beginPath(); cx.moveTo(q, v.y); cx.bezierCurveTo(q + v.l * .35 * sens, v.y - 7 + o, q + v.l * .65 * sens, v.y + 7 + o, v.x, v.y); cx.stroke();
     }
     cx.strokeStyle = 'rgba(200,225,255,.45)'; cx.lineWidth = 1.2; cx.beginPath();
     for (const p of parts) {

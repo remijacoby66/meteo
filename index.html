@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="style.css?v=6.1">
+<link rel="stylesheet" href="style.css?v=7.0">
 </head>
 <body data-v="prev">
 <div id="sky" aria-hidden="true">
@@ -55,10 +55,15 @@
 <main id="v-prev" class="wrap">
   <div id="err" class="card hidden"></div>
 
-  <section id="hero" aria-live="polite">
+  <section id="hero">
     <div id="hero-t">--°</div>
     <div id="hero-desc">Chargement…</div>
     <div id="hero-ress"></div>
+    <button id="hero-now" class="hidden">Maintenant</button>
+    <svg id="crete" aria-hidden="true"></svg>
+    <div id="reperes" aria-hidden="true"></div>
+    <div id="glisse" role="slider" tabindex="0" aria-label="Heure affichée" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0"></div>
+    <div id="glisse-aide">Glisse ton doigt sur la courbe</div>
     <dl id="hero-facts"></dl>
   </section>
   <nav id="rubs" aria-label="Rubriques"><div class="scroll">
@@ -207,6 +212,6 @@
 
 <div id="toast" class="hidden" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=6.1"></script>
+<script src="app.js?v=7.0"></script>
 </body>
 </html>

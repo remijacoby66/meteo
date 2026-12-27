@@ -217,3 +217,24 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .mt-h{text-wrap:balance}
 /* Changement de ville : l'ancienne prévision s'estompe en attendant la nouvelle */
 main>.card,#hero-facts,#hero-ress{transition:opacity .2s}.attente main>.card,.attente #hero-facts,.attente #hero-ress{opacity:.25}
+
+/* ---- Accueil : la montagne des 24 heures ---- */
+body[data-v=prev] #sky{height:calc(var(--hh,118px) + 600px)}
+body[data-v=prev] .ridges{bottom:178px}
+body[data-v=prev] :is(.r2,.r3){display:none}
+#hero{height:600px}
+#crete,#glisse,#reperes{position:absolute;left:-20px;right:-20px;bottom:0;height:330px}
+#crete{width:calc(100% + 40px);overflow:visible;pointer-events:none}
+#crete .ligne{fill:none;stroke:#fff;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+#crete .pl{fill:url(#gp)}#crete .sn{fill:#fff;opacity:.85}
+#crete .pt{fill:#fff;font:700 17px 'Red Hat Display',sans-serif;text-anchor:middle;paint-order:stroke;stroke:rgba(4,22,50,.55);stroke-width:4px;stroke-linejoin:round}
+#curseur circle{fill:#fff}#curseur .c{fill:var(--orange)}#curseur .fil{stroke:#fff;stroke-width:2;opacity:.4}
+#glisse{bottom:92px;height:260px;touch-action:pan-y;cursor:ew-resize;z-index:2}
+#reperes{pointer-events:none;height:66px;bottom:126px}
+#reperes div{position:absolute;transform:translateX(-50%);text-align:center;font-size:14px;line-height:1.2;color:#dbe8f1}
+#reperes .ic{display:block;width:40px;height:40px;object-fit:contain;margin:0 auto 2px}
+#glisse-aide{position:absolute;left:0;right:0;bottom:91px;text-align:center;font-size:14px;color:var(--mute);pointer-events:none}
+#hero-now{position:absolute;top:232px;left:0;z-index:3;min-height:44px;padding:0 16px;border-radius:22px;background:#fff;color:#0b2134;font-weight:700;font-size:15px}
+#hero-facts{z-index:1;bottom:0}
+#hero-ress{text-wrap:balance}
+.attente :is(#crete,#reperes){opacity:.25}

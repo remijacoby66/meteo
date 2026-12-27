@@ -18,6 +18,7 @@ L'utilisateur n'est pas développeur : lui répondre en français simple, montre
 ## Style
 - Ciel illustré, montagne, une couleur par onglet. Polices Red Hat Display et Red Hat Text.
 - Icônes peintes dans `img/`. La nuit, utiliser les `nuit-*.webp` : jamais de soleil.
+- Accueil : `paysage()` dessine la montagne des 24 heures (crête = températures). Glisser dessus change l'heure affichée, `voirHeure(0)` revient à maintenant.
 - Les rafales passent avant le vent moyen.
 - Tutoyer l'utilisateur, phrases courtes.
 

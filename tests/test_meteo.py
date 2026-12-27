@@ -58,6 +58,11 @@ def test_pas_de_soleil_la_nuit(nav):
     p = ouvrir(nav); pret(p); p.click('#tabs [data-v=hours]')
     mauvais = p.evaluate("""[...document.querySelectorAll('.hc')].filter(h=>{const t=parseInt(h.querySelector('.hc-h').textContent),i=h.querySelector('.ic');return (t>=20||t<6)&&i&&/soleil|\\/averses/.test(i.src||'')}).length""")
     assert mauvais == 0 and p.locator('img[src*=nuit-]').count() > 0
+def test_glisser_sur_la_montagne(nav):
+    p = ouvrir(nav); pret(p); avant = p.inner_text('#hero-ress'); b = p.locator('#glisse').bounding_box(); y = b['y'] + 90
+    p.mouse.move(b['x'] + 30, y); p.mouse.down(); p.mouse.move(b['x'] + b['width'] * .6, y, steps=8); p.mouse.up()
+    assert '\u00a0h, ressenti' in p.inner_text('#hero-ress') and p.is_visible('#hero-now')
+    p.click('#hero-now'); assert p.inner_text('#hero-ress') == avant and not p.is_visible('#hero-now')
 def test_recherche(nav):
     p = ouvrir(nav); pret(p); p.click('#city-add'); p.fill('#q', 'Lille'); p.press('#q', 'Enter'); p.click('.res')
     p.wait_for_function("document.getElementById('lieu-nom').textContent==='Lille'"); pret(p); assert temp(p) < 0
