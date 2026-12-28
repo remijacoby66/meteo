@@ -1,91 +1,83 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Robot 60 dollars fictifs</title>
-<meta name="claude:search" content="Robot de trading fictif sur le prix du Bitcoin. Deux robots partent avec 60 dollars inventés et suivent la même règle, l'un prudent, l'autre avec un levier de 40. La page montre leur argent, leurs paris, leurs coups passés et la comparaison avec un simple achat.">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Robot 60 $"><meta name="robots" content="noindex">
+<html lang="fr"><head><meta charset="utf-8"><title>Défi 24 heures du robot</title>
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Robot 60 $">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b1020,#eef1fb);--zone:light-dark(#eef2ff,#161c30);--mute:light-dark(#4d5672,#a9b2cf);--bleu:#1240e0;--trait:light-dark(#1240e0,#8ea6ff);--perte:light-dark(#c2261b,#ff8b7f);--gain:light-dark(#0b6b3a,#6fd9a0)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,p{margin:0}h1,h2{line-height:1.1;text-wrap:balance}h1{font-size:30px}h2{font-size:26px;margin-top:14px}h3{font-size:17px}p{max-width:66ch}
-header{background:var(--bleu);color:#fff}header>div,main{max-width:860px;margin:auto;padding:18px 16px}header p{margin-top:6px}#prix{font-size:44px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:12px}
-main{display:grid;gap:16px}.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}.duo>div{background:var(--zone);padding:16px}
-.gros{display:block;font-size:36px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}.petit{font-size:14px;color:var(--mute)}.g{color:var(--gain)}.p{color:var(--perte)}
-svg{display:block;width:100%;height:250px;background:var(--zone)}
-.l{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--zone);font-variant-numeric:tabular-nums}.l b{text-align:right}
-summary{min-height:44px;font-weight:600;cursor:pointer;padding:10px 0}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b1020,#eef1fb);--zone:light-dark(#eef2ff,#161c30);--mute:light-dark(#4d5672,#a9b2cf);--perte:light-dark(#c2261b,#ff8b7f);--gain:light-dark(#0b6b3a,#6fd9a0);--c0:light-dark(#1240e0,#8ea6ff);--c1:light-dark(#8a4b00,#f0b35a);--c2:light-dark(#7a1fa2,#d79bf2);--c3:light-dark(#c2261b,#ff8b7f);--c4:light-dark(#0b6b3a,#6fd9a0)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1,h2{line-height:1.1;text-wrap:balance}h1{font-size:28px}h2{font-size:24px;margin-top:12px}p{max-width:66ch}
+header{background:#1240e0;color:#fff}header>div,main{max-width:860px;margin:auto;padding:18px 16px}
+#prix{font-size:46px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:12px}#reste{font-weight:600;margin-top:8px}
+main{display:grid;gap:14px}.petit{font-size:14px;color:var(--mute)}.g{color:var(--gain)}.p{color:var(--perte)}
+.r{display:grid;grid-template-columns:8px 1fr auto;gap:0 12px;padding:12px 0;border-bottom:1px solid var(--zone)}.r i{grid-row:1/3;border-radius:4px}.r b{font-size:18px}.r .v{text-align:right;font-size:22px;font-variant-numeric:tabular-nums}.r .petit:last-child{text-align:right;white-space:nowrap}
+svg{display:block;width:100%;height:230px;background:var(--zone)}
+.l{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:9px 0;border-bottom:1px solid var(--zone);font-variant-numeric:tabular-nums}
+summary{min-height:44px;font-weight:600;cursor:pointer;padding:10px 0}a{color:var(--c0)}
 </style></head><body>
-<header><div><h1>Un robot joue 60 $ fictifs sur le vrai Bitcoin</h1><div id="prix"></div><p id="etat" role="status"></p></div></header>
+<header><div><h1 id="titre">Quel robot gagne en 24 heures ?</h1><div id="prix">…</div><p id="etat" role="status">Je cherche le prix en direct…</p><p id="reste"></p></div></header>
 <main>
-<h2>Depuis le 28 décembre à 18 h 49</h2>
-<div class="duo" id="dir"></div>
-<p id="garde"></p><div id="jd"></div>
-<h2 id="t14"></h2>
-<svg id="g" role="img" aria-label="Argent de chaque robot sur 12 jours"></svg>
-<div class="duo" id="res"></div>
-<details><summary>Voir tous les coups du robot prudent</summary><div id="j0"></div></details>
-<details><summary>Voir tous les coups du robot de la vidéo</summary><div id="j1"></div></details>
-<h2>La règle du robot</h2>
-<p>Toutes les 4 heures, il compare le prix à sa moyenne des 10 dernières périodes. Au-dessus, il parie sur la hausse. En dessous, il parie sur la baisse. Il mise la moitié de son argent à chaque coup.</p>
-<p class="petit">Prudent : levier 2x, stop à 2 %. Comme la vidéo : levier 40x, stop à 0,5 %. Frais supposés : 0,10 % à l’ouverture et à la fermeture. Les frais de financement ne sont pas comptés, et le stop est supposé exécuté au prix prévu : la réalité serait souvent un peu moins bonne. Argent fictif, aucun ordre réel, pas un conseil financier.</p>
+<div id="cl"></div>
+<svg id="g" role="img" aria-label="Argent de chaque robot pendant le défi"></svg>
+<p id="avis"></p>
+<details><summary>Voir les coups joués</summary><div id="jo"></div></details>
+<h2 id="ta">Les jours d’avant le départ</h2><p class="petit">Mêmes règles, mêmes 60 $, sur les vrais prix juste avant le défi.</p><div id="av"></div>
+<h2>À garder en tête</h2>
+<p>Avec plusieurs robots, il y en a toujours un qui arrive premier, même par hasard. Un gain sur 24 heures ne prouve pas que la méthode marche.</p>
+<p class="petit">Argent fictif, aucun ordre réel, pas un conseil financier. Chaque robot mise la moitié de son argent, avec un levier de 2 et un stop à 2 % (40 et 0,5 % pour « La vidéo »). Frais supposés : 0,10 % à l’achat et à la vente. Frais de financement et glissement non comptés. Décisions toutes les 15 minutes.</p>
+<p><a href="long.html">Voir le premier robot, parti à 18 h 49</a></p>
 </main>
+<script src="moteur.js"></script>
 <script>
 {
-// Bougies Kraken BTC/USD de 4 h, du 14 au 28 décembre 2026 : ouverture, haut, bas, clôture
-const D0=1797292800,PAS=14400,HIST=`45700,45869.4,45065.5,45147.3 45148.5,45178.9,43636.7,44096.7 44096.7,45553.2,44005.8,45304.1 45304,46121.8,44600,45010.7 45010.7,45812.1,44725.6,45412.2 45413.6,45506,44086.6,44238.6 44238.7,44891.5,44077,44765.2 44765.2,45196,43877.1,44517.4 44517.4,44540.5,43333,43922.1 43922.1,44380.6,42621.1,42796.3 42796.3,43825.9,42450.8,43736.8 43736.8,44239.5,43653,43980.8 43980.9,45322.1,43810.7,45047.7 45047.7,45281.8,44872,45172.6 45172,45800,44758.1,45707.3 45707.4,46267.9,45032.9,45478.3 45478.4,46455.4,45422.1,45847.5 45844.6,46180.3,44467.2,44774.6 44774.6,45456.9,44275.7,44676.5 44676.5,45038.5,44436.7,44771.5 44771,44863,44160.3,44475.6 44475.7,45475,43772.8,45323.9 45323.9,45947,45000,45736.4 45736.4,46178.2,45422,45700.1 45700.1,47230,45671.1,46893.3 46893.3,47331.7,46760.3,47205.3 47203.8,47445.4,46825.2,47188.8 47188.9,47413.6,47003.6,47208.1 47208.1,47221.2,46546.5,46889.4 46889.4,47281.7,46800.1,47040.6 47040.6,47042.7,46118,46472.6 46472.6,46653.7,46252.4,46524 46524.1,46629.9,46218.3,46468.4 46468.4,47445,45900,46339.6 46339.6,46953.7,46292.5,46834.4 46834.4,46913.1,45688,46404.9 46404.9,46433,45488,45546.4 45546.4,46047.5,45161.8,45939.1 45939.1,45945.5,44871.8,45118.8 45118.9,45341.6,44569.1,45133.3 45133.8,45422,44681.3,44767.2 44767.3,45170.6,44422.6,44995.7 44997.8,45832.9,44761.9,45799.9 45800,45854.5,44595.8,44908.6 44908.6,45698.4,44792,45223.2 45222.1,45597,45025,45517.7 45511,45602.1,44895.7,45388.6 45388.6,49500,45371.3,47965.6 47961,48079.8,46639.2,46986.8 46986.8,47445.4,46881.5,47384.7 47383.3,47416.2,46975.9,47186.6 47186,47358.7,46075.1,46619.7 46619.7,47097,46591.6,47031.5 47032.4,47313.1,46801.7,47004.6 47004.6,47214.7,46858.8,47112.2 47110.8,47915.1,47075.1,47757.9 47758,48425.9,47748.6,48271.2 48271.2,49858.2,48114.8,49337.7 49337.5,49918.9,48268.1,48350.7 48346.1,49461.2,48172.3,49183 49183,49619.7,49081.9,49339.8 49339.9,50314,49189,49820.7 49812.1,50937.2,49544.1,50312.1 50312.1,50398.7,49105,49432 49432,49568.2,49260,49420.9 49421,51340,49245.3,49864.7 49864.8,50085.4,48735.8,48981 48981,49236.6,48709.4,49193.9 49194,49399,48627.7,49240.1 49240.1,49500,49140.6,49334.9 49335,49687.3,49228.8,49457.6 49457.6,49457.6,48908.4,49298.1 49298.1,49419.7,49100.5,49258.2 49258.3,49627,49135.3,49566.6 49567.7,50162.3,49506.2,49979.3 49978.3,50100.2,49246,49894.6 49894.7,50355.5,49811.2,50156.4 50156.4,50275.5,48900.8,49244.1 49244.1,49425.5,48404.4,48556.3 48556.3,48564.3,47647.3,47972.8 47972.9,48419.3,47872.8,48105 48105,48934.6,48066.6,48498.3 48498.4,48636,48181,48544.8`.split(' ').map((l,i)=>[D0+i*PAS,...l.split(',').map(Number)]);
-const DEPART=1798480140,PRIX0=48544.8,FRAIS=.001,ROBOTS=[{nom:'Robot prudent',lev:2,stop:.02},{nom:'Robot comme la vidéo',lev:40,stop:.005}];
-// Règle fixe : prix au-dessus de sa moyenne des 10 dernières bougies fermées = pari à la hausse, en dessous = pari à la baisse.
-const signal=(c,i)=>{let s=0;for(let k=i-9;k<=i;k++)s+=c[k][4];return c[i][4]>=s/10?1:-1};
-// direct=true : départ à PRIX0 dans la bougie en cours. La dernière bougie de c n'est pas fermée.
-function jouer(c,R,direct){
-  let arg=60,pos=null;const coups=[],courbe=[],n=c.length-1;
-  const val=p=>pos?Math.max(0,pos.m+pos.n*(p/pos.p-1)*pos.s-FRAIS*pos.n*2):0;
-  const ouvre=(s,p,t)=>{if(arg<1)return;const m=arg/2;arg-=m;pos={m,n:m*R.lev,s,p,t,st:p*(1-s*R.stop)}};
-  const ferme=(p,t,why)=>{const v=val(p);coups.push({...pos,q:p,fin:t,g:v-pos.m,why});arg+=v;pos=null};
-  let i0=direct?c.findIndex(b=>b[0]<=DEPART&&b[0]+PAS>DEPART):9;
-  if(i0<0)return null;
-  ouvre(signal(c,direct?i0-1:i0),direct?PRIX0:c[i0][4],direct?DEPART:c[i0][0]+PAS);courbe.push([direct?DEPART:c[i0][0]+PAS,60]);
-  for(let i=direct?i0:i0+1;i<=n;i++){
-    const [t,o,h,l,f]=c[i],dep=direct&&i===i0;
-    if(pos){const pire=dep?f:pos.s>0?l:h;if((pire-pos.st)*pos.s<=0){const q=dep?f:(o-pos.st)*pos.s<0?o:pos.st;ferme(q,Math.min(t+PAS,Date.now()/1000),'stop')}}
-    if(i<n){const s=signal(c,i);if(pos&&pos.s!==s)ferme(f,t+PAS,'retournement');if(!pos)ouvre(s,f,t+PAS)}
-    courbe.push([Math.max(t+PAS,DEPART*0),arg+val(f)]);
-  }
-  return{total:arg+val(c[n][4]),pos,gain:pos?val(c[n][4])-pos.m:0,coups,courbe};
+const $=i=>document.getElementById(i),usd=(v,d=2)=>v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+'\u00a0$',sg=v=>(v>=.005?'+':v<=-.005?'−':'')+usd(Math.abs(v)),cl=v=>v>=.005?'g':v<=-.005?'p':'',h=t=>new Date(t*1000).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'});
+let C=null,src='',vu=0,vite=0;
+const ligne=(R,x,k,d)=>`<div class="r"><i style="background:var(--c${k})"></i><b>${R.nom}</b><b class="v ${cl(x.total-60)}">${sg(x.total-60)}</b><span class="petit">${d}</span><span class="petit">${usd(x.total)}</span></div>`;
+const pari=(R,x)=>R.garde?R.txt:x.pos?`Pari à la ${x.pos.s>0?'hausse':'baisse'} depuis ${usd(x.pos.p,0)}`:x.total<2?'Presque plus d’argent':'Attend le bon moment';
+function dessine(){
+  if(!C)return;const mt=Date.now()/1000,dern=C.at(-1);$('prix').textContent=usd(dern[4]);
+  const a=C.findIndex(b=>b[0]===DEPART),fini=mt>=FIN;
+  if(a>=CHAUFFE){
+    let b=C.length-1;while(C[b][0]>=FIN)b--;
+    const X=ROBOTS.map((R,k)=>({R,k,x:jouer(C,R,a,b,!fini)})),T=[...X].sort((p,q)=>q.x.total-p.x.total),P=T[0];
+    $('cl').innerHTML=T.map(({R,k,x})=>ligne(R,x,k,pari(R,x))).join('');
+    const nr=X.filter(q=>!q.R.garde&&q.x.total>60.005).length;
+    $('titre').textContent=(fini?'Défi terminé : ':'En tête : ')+P.R.nom+', '+sg(P.x.total-60);
+    $('avis').textContent=`${nr} robot${nr>1?'s':''} sur 4 ${nr>1?'sont':'est'} au-dessus de 60 $, frais compris. Ne rien faire donne ${sg(X[4].x.total-60)}.`;
+    $('jo').innerHTML=X.filter(q=>q.x.coups.length).map(({R,x})=>`<h2>${R.nom}</h2>`+x.coups.slice().reverse().map(c=>`<div class="l"><span>À la ${c.s>0?'hausse':'baisse'}, ${h(c.t)}</span><b class="${cl(c.g)}">${sg(c.g)}</b><span class="petit">${usd(c.p,0)} puis ${usd(c.q,0)}, ${c.why==='stop'?'stop touché':'sortie prévue par la règle'}</span></div>`).join('')).join('')||'<p class="petit">Aucun coup terminé pour l’instant.</p>';
+    const W=$('g').clientWidth||360,H=230,v=X.flatMap(q=>q.x.courbe),lo=Math.min(59.5,...v),hi=Math.max(60.5,...v),e=(hi-lo)*.08,y=u=>H-(u-lo+e)/(hi-lo+2*e)*H;
+    $('g').setAttribute('viewBox',`0 0 ${W} ${H}`);
+    $('g').innerHTML=`<path d="M0 ${y(60)}H${W}" stroke="var(--mute)" stroke-dasharray="4 5"/><text x="${W-8}" y="${y(60)-6}" text-anchor="end" font-size="14" fill="var(--mute)">60 $</text>`+X.map(({x,k})=>`<path d="M${x.courbe.map((u,i)=>(i/96*W).toFixed(1)+' '+y(u).toFixed(1)).join('L')}" fill="none" stroke="var(--c${k})" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
+    if(fini)try{localStorage.robotFin=JSON.stringify({t:$('titre').textContent,c:$('cl').innerHTML,a:$('avis').textContent})}catch(e){}
+  }else if(mt>=FIN){try{const s=JSON.parse(localStorage.robotFin);$('titre').textContent=s.t;$('cl').innerHTML=s.c;$('avis').textContent=s.a}catch(e){$('titre').textContent='Défi terminé, prix trop anciens pour le rejouer'}}
+  else $('cl').innerHTML=ROBOTS.map((R,k)=>ligne(R,{total:60},k,R.txt)).join('');
+  // les jours d'avant
+  const n=(a<0?C.length-1:a)-1;
+  if(n-CHAUFFE>96){$('ta').textContent=`Les ${Math.floor((n-CHAUFFE+1)/96)} jours d’avant le départ`;$('av').innerHTML=ROBOTS.map((R,k)=>({R,k,x:jouer(C,R,CHAUFFE,n,false)})).sort((p,q)=>q.x.total-p.x.total).map(({R,k,x})=>ligne(R,x,k,R.garde?R.txt:`${x.coups.length} coups terminés, ${x.coups.filter(c=>c.g>0).length} gagnants`)).join('')}
 }
-
-const $=i=>document.getElementById(i),usd=(v,d=2)=>v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+'\u00a0$',sg=v=>(v>=0?'+':'−')+usd(Math.abs(v)),cl=v=>v>=0?'g':'p',dt=t=>new Date(t*1000).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),sens=s=>s>0?'à la hausse':'à la baisse';
-const journal=C=>C.slice().reverse().map(c=>`<div class="l"><span>Pari ${sens(c.s)}, ${dt(c.t)}</span><b class="${cl(c.g)}">${sg(c.g)}</b><span class="petit">${usd(c.p,0)} puis ${usd(c.q,0)}, ${c.why==='stop'?'stop touché':'la tendance a changé'}</span></div>`).join('');
-function direct(c){
-  const p=c.at(-1)[4],R=ROBOTS.map(r=>[r,jouer(c,r,true)]);$('prix').textContent=usd(p);
-  $('dir').innerHTML=R.map(([r,x])=>`<div><h3>${r.nom}</h3><span class="gros">${usd(x.total)}</span><span class="${cl(x.total-60)}">${sg(x.total-60)} depuis le départ</span><p class="petit">${x.pos?`Pari en cours ${sens(x.pos.s)}, ouvert à ${usd(x.pos.p,0)}. Stop à ${usd(x.pos.st,0)}.`:'Plus assez d’argent pour jouer.'}<br>${x.coups.length} coup${x.coups.length>1?'s':''} terminé${x.coups.length>1?'s':''}</p></div>`).join('');
-  $('garde').textContent=`En achetant simplement 60 $ de Bitcoin au même moment, tu aurais ${usd(60*p/PRIX0)}.`;
-  const n=R.reduce((a,[,x])=>a+x.coups.length,0);
-  $('jd').innerHTML=n?R.map(([r,x])=>x.coups.length?`<h3>${r.nom}</h3>`+journal(x.coups):'').join(''):'<p class="petit">Aucun coup terminé pour l’instant. Au départ, chaque robot affiche déjà une petite perte : ce sont les frais.</p>';
+function temps(){
+  const m=Date.now()/1000,f=s=>{s=Math.max(0,Math.floor(s));return `${Math.floor(s/3600)} h ${String(Math.floor(s/60)%60).padStart(2,'0')} min ${String(s%60).padStart(2,'0')} s`};
+  $('reste').textContent=m<DEPART?`Départ dans ${f(DEPART-m)}`:m<FIN?`Fin dans ${f(FIN-m)}`:`Du ${h(DEPART)} au ${h(FIN)}`;
+  if(src)$('etat').textContent=m-vu<45?`En direct, prix ${src}`:'Connexion perdue, je réessaie…';
 }
-function passe(){
-  const R=ROBOTS.map(r=>jouer(HIST,r,false)),b=HIST[9][4],G=HIST.slice(9).map(x=>60*x[4]/b),W=$('g').clientWidth||360,H=250;
-  $('t14').textContent=`Rejoué sur les 12 jours d’avant : ${usd(R[0].total,0)} pour le prudent, ${usd(R[1].total,0)} à 40x`;
-  const S=[[G,'var(--gain)','Acheter et garder'],[R[0].courbe.map(x=>x[1]),'var(--trait)','Prudent'],[R[1].courbe.map(x=>x[1]),'var(--perte)','40x']],mx=Math.max(...S.flatMap(s=>s[0]))*1.12,y=v=>H-8-v/mx*(H-16);
-  $('g').setAttribute('viewBox',`0 0 ${W} ${H}`);
-  $('g').innerHTML=`<path d="M0 ${y(60)}H${W}" stroke="var(--mute)" stroke-dasharray="4 5"/><text x="8" y="${y(60)+18}" font-size="14" fill="var(--mute)">60 $ au départ</text>`+S.map(([v,c,n],k)=>`<path d="M${v.map((a,i)=>(i/(v.length-1)*W).toFixed(1)+' '+y(a).toFixed(1)).join('L')}" fill="none" stroke="${c}" stroke-width="2.5"/><text x="${W-8}" y="${y(v.at(-1))+(k===1?20:-10)}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${n}</text>`).join('');
-  $('res').innerHTML=[['Acheter et garder',G.at(-1),'Aucun coup, frais non comptés'],...R.map((r,i)=>[ROBOTS[i].nom,r.total,`${r.coups.length} coups terminés, ${r.coups.filter(c=>c.g>0).length} gagnants`])].map(([n,v,t])=>`<div><h3>${n}</h3><span class="gros ${cl(v-60)}">${usd(v)}</span><span class="petit">${t}</span></div>`).join('');
-  R.forEach((r,i)=>$('j'+i).innerHTML=journal(r.coups));
-}
-let ok=false;
 async function lire(){
   const num=l=>l.map(b=>b.slice(0,5).map(Number)).filter(b=>b.every(Number.isFinite));
-  const S=[['Kraken','https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=240&since='+(D0-1),j=>num(Object.values(j.result).find(Array.isArray))],
-           ['Binance','https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=1000&startTime='+D0*1000,j=>num(j).map(b=>[b[0]/1000,...b.slice(1)])]];
-  for(const [n,u,f] of S)try{
-    const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(8000)}),c=f(await r.json());
-    if(c.length<60||!jouer(c,ROBOTS[0],true))continue;
-    direct(c);ok=true;$('etat').textContent=`En direct, prix ${n} de ${new Date().toLocaleTimeString('fr-FR')}`;return;
-  }catch(e){}
-  $('etat').textContent=ok?'Connexion perdue, je réessaie. Dernier prix reçu affiché.':'Prix du 28 décembre à 18 h 49. Le direct n’est pas disponible ici.';
+  for(const [n,u,f] of [['Kraken','https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=15',j=>num(Object.values(j.result).find(Array.isArray))],['Binance','https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=720',j=>num(j).map(b=>[b[0]/1000,...b.slice(1)])]])
+    try{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(8000)}),c=f(await r.json());if(c.length<200)continue;C=c;src=n;vu=Date.now()/1000;dessine();temps();return}catch(e){}
+  if(!C)$('etat').textContent='Prix en direct indisponible, je réessaie…';
 }
-direct(HIST);passe();$('etat').textContent='Prix du 28 décembre à 18 h 49. Je cherche le direct…';
-const ro=new ResizeObserver(passe);ro.observe($('g'));
+// prix à la seconde
+let ws=null;
+function flux(){
+  try{ws=new WebSocket('wss://ws.kraken.com/v2')}catch(e){return}
+  ws.onopen=()=>ws.send(JSON.stringify({method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD']}}));
+  ws.onmessage=m=>{let j;try{j=JSON.parse(m.data)}catch(e){return}
+    const p=j.channel==='ticker'&&Number(j.data?.[0]?.last);if(!p||!C||src!=='Kraken')return;
+    const d=C.at(-1);vu=Date.now()/1000;if(vu>=d[0]+PAS)return;
+    d[4]=p;d[2]=Math.max(d[2],p);d[3]=Math.min(d[3],p);if(Date.now()-vite>900){vite=Date.now();dessine()}};
+  ws.onclose=()=>{ws=null;setTimeout(()=>{if(!document.hidden)flux()},4000)};
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lire();if(!ws)flux()}});
 (async function boucle(){if(!document.hidden)await lire();setTimeout(boucle,15000)})();
+flux();temps();setInterval(temps,1000);
 }
 </script></body></html>
