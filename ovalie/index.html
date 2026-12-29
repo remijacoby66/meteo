@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ovalie Manager</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ovalie">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1420">
 <style>
 :root{--bg:#0b1420;--bg2:#0f1b2b;--card:#14233a;--card2:#1b2e4a;--line:#24395a;--txt:#eef3f9;--mut:#8fa3bf;--gold:#f0bf3a;--grn:#33b46d;--red:#e5534b;--blu:#4c9aff;--org:#f08c2e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -254,8 +262,8 @@ const T14_OFF=[6,13,20,27];
 const SEASON_WEEKS=30;
 
 let G=null;
-const DIFF={facile:{n:'Facile',ai:-1.5,smart:.15,d:'Adversaires prévisibles, conseils précis.'},normal:{n:'Normal',ai:0,smart:.35,d:'Le niveau de base.'},difficile:{n:'Difficile',ai:1,smart:.6,d:'Adversaires plus forts qui s\u2019adaptent à ta tactique.'},expert:{n:'Expert',ai:3,smart:.85,d:'Les adversaires lisent ton jeu presque à chaque fois.'}};
-const DF=()=>DIFF[(G&&G.diff)||'difficile'];
+const DIFF={facile:{n:'Facile',ai:-1.5,smart:.15,d:'Adversaires prévisibles, conseils précis.'},normal:{n:'Réaliste',ai:0,smart:.4,d:'Comme le vrai championnat : on gagne surtout à domicile, les gros clubs sont favoris.'},difficile:{n:'Difficile',ai:.7,smart:.6,d:'Adversaires plus forts qui s\u2019adaptent à ta tactique.'},expert:{n:'Expert',ai:3,smart:.85,d:'Les adversaires lisent ton jeu presque à chaque fois.'}};
+const DF=()=>DIFF[(G&&G.diff)||'normal'];
 const COUNTER={defense:'mouvement',pied:'defense',avants:'pied',mouvement:'avants'};
 function tacBonus(s,os,me,op){let b=0;if(COUNTER[s]===os)b+=2.2;if(COUNTER[os]===s)b-=2;
  if(s==='avants')b+=clamp((me.P-op.P)*.3,-2.2,2.2);if(s==='mouvement')b+=clamp((me.B-op.B)*.3,-2.2,2.2);if(s==='pied')b+=clamp((me.K-76)*.13,-2.5,2.5);if(s==='defense')b+=clamp((op.B-op.P)*.25,-1.5,1.5);if(os==='equilibre'&&s!=='equilibre')b+=1.2;return b;}
@@ -411,16 +419,19 @@ const TX={
  inj:['{p} ({t}) se blesse et doit sortir.','Coup dur : {p} ({t}) quitte le terrain sur blessure.']
 };
 const fill=(s,o)=>s.replace(/\{(\w)\}/g,(_,k)=>o[k]!==undefined?o[k]:'');
-function Engine(m){this.m=m;this.T=[teamOf(m.h),teamOf(m.a)];this.min=0;this.sc=[0,0];this.tr=[0,0];this.ev=[];this.ball=50;this.by=37;this.poss=0;this.pts={};this.trs={};this.inj=[];this.cards=[];this.done=false;this.end=80;this.neutral=!!m.neutral;this.res=null;this.T.forEach((tm,i)=>{tm.en={};tm.ids.concat(tm.bench).forEach(id=>{const p=P(id);tm.en[id]=p?p.fit:100;});tm.subs=0;tm.out=[];tm.auto=tm.c.id===G.clubId?G.autoSub!==false:true;this.recalc(i);});this.T.forEach((tm,i)=>{if(tm.c.id===G.clubId)return;const op=this.T[1-i];tm.c.tactic.style=op.c.id===G.clubId&&R()<DF().smart?bestStyle(tm,op,op.c.tactic.style):fitStyle(tm);});}
+function Engine(m){this.m=m;this.T=[teamOf(m.h),teamOf(m.a)];this.min=0;this.sc=[0,0];this.tr=[0,0];this.ev=[];this.ball=50;this.by=37;this.poss=0;this.pts={};this.trs={};this.inj=[];this.cards=[];this.done=false;this.end=80;this.neutral=!!m.neutral;this.res=null;this.T.forEach((tm,i)=>{tm.en={};tm.ids.concat(tm.bench).forEach(id=>{const p=P(id);tm.en[id]=p?p.fit:100;});tm.subs=0;tm.out=[];tm.auto=tm.c.id===G.clubId?G.autoSub!==false:true;tm.day=gauss()*DAYSD;this.recalc(i);});this.T.forEach((tm,i)=>{if(tm.c.id===G.clubId)return;const op=this.T[1-i];tm.c.tactic.style=op.c.id===G.clubId&&R()<DF().smart?bestStyle(tm,op,op.c.tactic.style):fitStyle(tm);});}
+let MGT=1.6,COMPR=.55,HOME=5.4,DIVD=11,SHARE=60,PTRY=.142,PPEN=.12,DAYSD=2.2;
 const effE=(p,pos,en)=>p?p.ovr*compat(p.pos,pos)*(.72+.28*en/100)*(.96+p.form*.008):45;
 Engine.prototype.recalc=function(i){const t=this.T[i];let a=0,b=0;t.ids.forEach((id,k)=>{const e=effE(P(id),SLOTS[k],t.en[id]);if(k<8)a+=e;else b+=e;});t.P=a/8;t.B=b/7;const tk=P(t.c.tactic.kicker);let k=tk&&t.ids.includes(tk.id)?tk:null;if(!k)t.ids.forEach(id=>{const p=P(id);if(!k||p.kick>k.kick)k=p;});t.kicker=k.id;t.K=k.kick*(.85+.15*t.en[k.id]/100);};
 Engine.prototype.sub=function(i,slot,bi,out,why){const t=this.T[i];if(t.subs>=8||bi<0||bi>=t.bench.length)return false;const nb=t.bench.splice(bi,1)[0],old=t.ids[slot];t.ids[slot]=nb;t.out.push(old);t.subs++;this.e(out,'sub',`🔁 ${t.c.short} : ${sname(P(nb))} remplace ${sname(P(old))}${why?' ('+why+')':''}.`);this.recalc(i);return true;};
 Engine.prototype.advice=function(i,fw){const t=this.T[i];let best=null;t.ids.forEach((id,k)=>{if(fw&&k>7||!fw&&k<8)return;const en=t.en[id];const bi=t.bench.findIndex(b=>compat(P(b).pos,SLOTS[k])>=.9);if(bi<0)return;const gain=effE(P(t.bench[bi]),SLOTS[k],t.en[t.bench[bi]])-effE(P(id),SLOTS[k],en);if(gain>1.5&&(!best||gain>best.gain))best={slot:k,bi,gain,id,nb:t.bench[bi]};});return best;};
 Engine.prototype.autoSubs=function(i,out){const t=this.T[i];if(!t.auto||this.min<48||t.subs>=8||this.min%3)return;for(const fw of [true,false]){const a=this.advice(i,fw);if(a&&t.en[a.id]<68){this.sub(i,a.slot,a.bi,out,'staff');}}};
-Engine.prototype.str=function(i){const t=this.T[i],tac=t.c.tactic;let Pk=t.P,Bk=t.B;
+Engine.prototype.str=function(i){const t=this.T[i],tac=t.c.tactic;const cp=COMPR*(this.m.div==='PD2'?1.3:1);let Pk=76+(t.P-76)*cp,Bk=76+(t.B-76)*cp;
  if(tac.int==='engage'){if(this.min<60){Pk+=1.6;Bk+=1.6;}else{Pk-=1.6;Bk-=1.6;}}else if(tac.int==='calme'){if(this.min<50){Pk-=.8;Bk-=.8;}else{Pk+=1.1;Bk+=1.1;}}
  if(t.y>0){Pk*=.9;Bk*=.9;}Pk-=t.pen;Bk-=t.pen;
- if(i===0&&!this.neutral){Pk+=2;Bk+=2;}
+ if(i===0&&!this.neutral){Pk+=HOME;Bk+=HOME;}
+ Pk+=t.day;Bk+=t.day;
+ const lead=this.sc[i]-this.sc[1-i];if(lead>=12){const k=Math.min(4,(lead-8)*.18)*MGT;Pk-=k;Bk-=k;}else if(lead<=-12){const k=Math.min(3,(-lead-8)*.14)*MGT;Pk+=k;Bk+=k;}
  const o=this.T[1-i];const tb=tacBonus(tac.style,o.c.tactic.style,t,o);Pk+=tb;Bk+=tb;if(o.c.id===G.clubId&&t.c.id!==G.clubId){Pk+=DF().ai;Bk+=DF().ai;}
  return {P:Pk,B:Bk};};
 Engine.prototype.rp=function(i,fw){const ids=this.T[i].ids;let c=fw===1?ids.slice(0,8):fw===2?ids.slice(8):ids;return P(pick(c));};
@@ -431,14 +442,14 @@ Engine.prototype.step=function(){
  this.T.forEach(t=>{if(t.y>0){t.y--;if(t.y===0)this.e(out,'info',`${t.c.short} revient à 15.`);}});
  if(this.reset){this.ball=50;this.by=37;this.reset=false;}
  const s=[this.str(0),this.str(1)],ov=i=>(s[i].P+s[i].B)/2;
- const shareH=clamp(.5+(ov(0)-ov(1))/40,.28,.72);
+ const shareH=clamp(.5+(ov(0)-ov(1))/SHARE,.3,.7);
  if(R()<.56){
   const a=R()<shareH?0:1,d=1-a,A=STY[this.T[a].c.tactic.style],D=STY[this.T[d].c.tactic.style];
   this.poss=a;
   const atk=.5*(s[a].P+A.atkP)+.5*(s[a].B+A.atkB),def=.55*s[d].P+.45*s[d].B;
-  const diff=clamp((atk-def)/8,-1.5,1.5);
-  const pTry=clamp(.112*(1+diff*.4)*A.tr*D.def,.03,.3);
-  const pPen=clamp(.135*(1+diff*.2)*A.pen*Math.sqrt(D.card),.05,.3);
+  const diff=clamp((atk-def)/DIVD,-1.5,1.5);
+  const pTry=clamp(PTRY*(this.m.div==='PD2'?1.12:1)*(1+diff*.4)*A.tr*D.def,.03,.3);
+  const pPen=clamp(PPEN*(1+diff*.2)*A.pen*Math.sqrt(D.card),.05,.3);
   const pDrop=.012,pY=.011*D.card*(this.T[d].c.tactic.int==='engage'?1.4:1),pI=.006;
   const r=R();let x=0;
   if(r<(x+=pTry))this.doTry(a,out);else if(r<(x+=pPen))this.doPen(a,out);else if(r<(x+=pDrop))this.doDrop(a,out);else if(r<(x+=pY))this.doCard(d,out);else if(r<(x+=pI))this.doInj(R()<.5?a:d,out);else this.filler(a,out);
@@ -703,7 +714,7 @@ function vClub(){
  <div class="list"><div class="row"><b>Installations</b></div>${fac('train','Centre d\u2019entraînement','Les joueurs progressent plus vite.')}${fac('form','Centre de formation','De meilleurs jeunes chaque été.')}${fac('med','Cellule médicale','Blessures plus courtes.')}</div>
  <div class="card"><h3>Président</h3><div class="kv"><span>Objectif</span><b style="text-align:right;max-width:62%">${esc(G.obj.t)}</b></div><div class="kv"><span>Confiance</span><b>${G.conf}%</b></div></div>
  <div class="card">${histHtml()}</div>
- <div class="card"><h3>Difficulté</h3>${Object.entries(DIFF).map(([k,d])=>`<button class="opt ${(G.diff||'difficile')===k?'on':''}" data-a="diff" data-v="${k}"><b>${d.n}</b><small>${d.d}</small></button>`).join('')}</div><div class="card"><button class="btn w" data-a="savebtn">Sauvegarder</button><div class="sp"></div><button class="btn w r" data-a="quit">Abandonner la carrière</button></div>`;
+ <div class="card"><h3>Difficulté</h3>${Object.entries(DIFF).map(([k,d])=>`<button class="opt ${(G.diff||'normal')===k?'on':''}" data-a="diff" data-v="${k}"><b>${d.n}</b><small>${d.d}</small></button>`).join('')}</div><div class="card"><button class="btn w" data-a="savebtn">Sauvegarder</button><div class="sp"></div><button class="btn w r" data-a="quit">Abandonner la carrière</button></div>`;
 }
 
 /* ---------- Fiches ---------- */
@@ -875,7 +886,7 @@ ACT.fac=v=>{const c=C(G.clubId);const cost=c.fac[v]*700;if(c.budget<cost){toast(
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const f=ACT[el.dataset.a];if(f){e.preventDefault();f(el.dataset.v,el);}});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-i]');if(el&&ACT[el.dataset.i])ACT[el.dataset.i](el.value,el);});
-window.__T={get G(){return G;},ACT,finishWeek,userMatch,simMatch,standings};
+window.__T={setK:(o)=>{if('HOME'in o)HOME=o.HOME;if('COMPR'in o)COMPR=o.COMPR;if('MGT'in o)MGT=o.MGT;if('DIVD'in o)DIVD=o.DIVD;if('SHARE'in o)SHARE=o.SHARE;if('PTRY'in o)PTRY=o.PTRY;if('PPEN'in o)PPEN=o.PPEN;if('DAYSD'in o)DAYSD=o.DAYSD;},get G(){return G;},ACT,finishWeek,userMatch,simMatch,standings};
 render();
 </script>
 </body>
