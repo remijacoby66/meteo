@@ -77,6 +77,8 @@ table.t .z1{box-shadow:inset 3px 0 0 #33b46d}.t .z2{box-shadow:inset 3px 0 0 #8f
 .spot .dot{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .spot .nm{font-size:10.5px;font-weight:700;background:rgba(5,15,25,.72);border-radius:5px;padding:1px 4px;max-width:78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spot.bad .dot{border-color:var(--red)}
+.spot .nb{font-size:11px;font-weight:900;border-radius:6px;padding:0 5px;color:#0b1420;line-height:16px}
+.spot .nb.n5{color:#eef3f9}
 #match{position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto}
 #match .in{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 0 30px}
 .score{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:8px}
@@ -318,6 +320,7 @@ function newGame(cid,mname){
  makeFixtures();setObjective();
  const c=C(cid);
  msg('Bienvenue au club !',`Le président de ${c.name} vous souhaite la bienvenue, ${G.manager}. Votre objectif cette saison : ${G.obj.t}. Le budget de recrutement est de ${fmtK(c.budget)}. Bonne saison !`);
+ G.upd=null;applyUpdate();
  msg('Conseil du staff',"Vérifiez la composition dans l'onglet Effectif et choisissez votre tactique avant le premier match. Le marché des transferts est ouvert toute la saison.");
  save();
 }
@@ -551,10 +554,25 @@ function endSeason(){
  else if(G.conf<=8)G.over={t:'Limogé',b:'Saison ratée : le président a décidé de changer d\u2019entraîneur.'};
 }
 
+
+/* ---------- Mise à jour « forme réelle » (fin décembre 2026, après la 13e journée) ---------- */
+const UPD_ID='2026-12-29';
+const TFORM={pau:8,tls:8,mtp:7.5,bdx:7.5,lyo:7,tln:6.5,sf:6.5,rac:6,clr:6,lr:5.5,bay:5.5,van:5.5,per:5.5,cas:5};
+const PFORM={'Célian Pouzelgues':9,'Julien Marchand':8.5,'Antoine Dupont':8.5,'Samuel Ezeala':9,'Ihaia West':8.5,'Jonny Hill':9};
+const PINJ={'Pierre-Louis Barassi':8,'Posolo Tuilagi':16,'Jacobus van Tonder':12,'Théo Forner':12,'Lucas Dubois':8};
+function applyUpdate(){if(!G||G.upd===UPD_ID)return;let n=0;
+ Object.values(G.players).forEach(p=>{if(!p.real)return;const c=C(p.club);if(!c)return;const nm=pname(p);
+  if(TFORM[c.id]!==undefined)p.form=clamp(TFORM[c.id]+(R()-.5)*1.2,1,10);
+  if(PFORM[nm]!==undefined)p.form=PFORM[nm];
+  if(PINJ[nm]!==undefined){p.inj=Math.max(p.inj,PINJ[nm]);}n++;});
+ G.upd=UPD_ID;Object.values(G.clubs).forEach(c=>{if(c.id===G.clubId)fixLineup(c);});
+ msg('Mise à jour : forme des joueurs',"La forme des joueurs de Top 14 suit maintenant la réalité de fin décembre 2026 (après la 13e journée) : Pau, Toulouse, Montpellier et Bordeaux-Bègles en tête, Castres en difficulté. En pleine forme : Pouzelgues, Ezeala, Jonny Hill, Marchand, Dupont, West. À l'infirmerie : Barassi, Posolo Tuilagi, van Tonder, Forner, Lucas Dubois.");
+ save();}
+
 /* ---------- Sauvegarde ---------- */
 let MEM=null;
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(G));}catch(e){MEM=JSON.stringify(G);}}
-function load(){try{const s=localStorage.getItem(SAVE)||MEM;if(s){G=JSON.parse(s);return true;}}catch(e){}return false;}
+function load(){try{const s=localStorage.getItem(SAVE)||MEM;if(s){G=JSON.parse(s);applyUpdate();return true;}}catch(e){}return false;}
 function hasSave(){try{return !!localStorage.getItem(SAVE)||!!MEM;}catch(e){return !!MEM;}}
 
 /* ---------- Graphismes ---------- */
@@ -613,8 +631,8 @@ function vEff(){
  const c=C(G.clubId);fixLineup(c);
  let h=`<div class="seg">${[['compo','Compo'],['joueurs','Joueurs'],['tac','Tactique'],['train','Entraînement']].map(([k,l])=>`<button class="${UI.eff===k?'on':''}" data-a="eff" data-v="${k}">${l}</button>`).join('')}</div>`;
  if(UI.eff==='compo'){const XY=[[30,10],[50,8],[70,10],[40,20],[60,20],[20,29],[80,29],[50,31],[40,45],[26,55],[10,77],[44,65],[62,71],[90,77],[50,89]];
-  h+=`<div class="pitch"><div class="ln" style="top:50%"></div><div class="ln" style="top:20%;border-top-style:dashed"></div><div class="ln" style="top:80%;border-top-style:dashed"></div>${c.lineup.map((id,i)=>{const p=P(id);const bad=!p||compat(p.pos,SLOTS[i])<1;return `<button class="spot ${bad?'bad':''}" style="left:${XY[i][0]}%;top:${XY[i][1]}%" data-a="slot" data-v="${i}"><span class="dot" style="background:${c.c1};color:${c.c2==='#ffffff'||c.c2==='#f2f2f2'?'#fff':'#fff'}">${i+1}</span><span class="nm">${p?esc(p.ln)+' '+p.ovr:'—'}</span></button>`;}).join('')}</div>
-  <div class="list">${c.bench.map((id,i)=>{const p=P(id);return `<div class="row" data-a="slot" data-v="${15+i}"><span class="pos">${16+i}</span><span class="note ${ncls(p.ovr)}">${p.ovr}</span><div class="f"><b>${esc(pname(p))}</b><small>${POS[p.pos]} · physique ${p.fit}%</small></div></div>`;}).join('')}</div>
+  h+=`<div class="pitch"><div class="ln" style="top:50%"></div><div class="ln" style="top:20%;border-top-style:dashed"></div><div class="ln" style="top:80%;border-top-style:dashed"></div>${c.lineup.map((id,i)=>{const p=P(id);const bad=!p||compat(p.pos,SLOTS[i])<1;return `<button class="spot ${bad?'bad':''}" style="left:${XY[i][0]}%;top:${XY[i][1]}%" data-a="slot" data-v="${i}"><span class="dot" style="background:${c.c1};color:${c.c2==='#ffffff'||c.c2==='#f2f2f2'?'#fff':'#fff'}">${i+1}</span><span class="nm">${p?esc(p.ln):'—'}</span>${p?`<span class="nb ${ncls(p.ovr)}">${p.ovr}${p.form>=7.5?' ▲':p.form<=4.5?' ▼':''}</span>`:''}</button>`;}).join('')}</div>
+  <div class="list">${c.bench.map((id,i)=>{const p=P(id);return `<div class="row" data-a="slot" data-v="${15+i}"><span class="pos">${16+i}</span><span class="note ${ncls(p.ovr)}">${p.ovr}</span><div class="f"><b>${esc(pname(p))}</b><small>${POS[p.pos]} · forme ${p.form.toFixed(1)} · physique ${p.fit}%</small></div></div>`;}).join('')}</div>
   <div class="card"><div class="str"><span>Avants</span>${strBar(teamOf(c.id).P)}</div><div class="str"><span>Trois-quarts</span>${strBar(teamOf(c.id).B)}</div><div class="kv"><span>Buteur</span><b>${esc(sname(kickerOf(c)))}</b></div><div class="sp"></div><button class="btn w" data-a="auto">Composition automatique</button></div>`;}
  if(UI.eff==='joueurs'){const sq=squad(c.id).sort((a,b)=>PORDER.indexOf(a.pos)-PORDER.indexOf(b.pos)||b.ovr-a.ovr);h+=`<div class="mut sm" style="margin:0 14px">${sq.length} joueurs · masse salariale ${fmtK(sq.reduce((s,p)=>s+p.sal,0))}/mois</div><div class="list">${sq.map(p=>playerRow(p)).join('')}</div>`;}
  if(UI.eff==='tac'){h+=`<div class="card"><h3>Style de jeu</h3>${Object.entries(STY).map(([k,s])=>`<button class="opt ${c.tactic.style===k?'on':''}" data-a="sty" data-v="${k}"><b>${s.n}</b><small>${s.d}</small></button>`).join('')}</div><div class="card"><h3>Intensité</h3>${Object.entries(INT).map(([k,s])=>`<button class="opt ${c.tactic.int===k?'on':''}" data-a="int" data-v="${k}"><b>${s.n}</b><small>${s.d}</small></button>`).join('')}</div><div class="card"><h3>Buteur</h3>${c.lineup.map(P).filter(Boolean).sort((a,b)=>b.kick-a.kick).slice(0,4).map(p=>`<button class="opt ${kickerOf(c)&&kickerOf(c).id===p.id?'on':''}" data-a="kick" data-v="${p.id}"><b>${esc(pname(p))}</b><small>${POS[p.pos]} · jeu au pied ${p.kick}</small></button>`).join('')}</div>`;}
