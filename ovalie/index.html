@@ -590,7 +590,7 @@ function applyUpdate(){if(!G||G.upd===UPD_ID)return;let n=0;
 /* ---------- Sauvegarde ---------- */
 let MEM=null;
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(G));}catch(e){MEM=JSON.stringify(G);}}
-function load(){try{const s=localStorage.getItem(SAVE)||MEM;if(s){G=JSON.parse(s);applyUpdate();return true;}}catch(e){}return false;}
+function load(){try{const s=localStorage.getItem(SAVE)||MEM;if(s){G=JSON.parse(s);if(G.season===2026&&G.week===0&&!G.realCal){makeFixtures();}G.realCal=1;applyUpdate();return true;}}catch(e){}return false;}
 function hasSave(){try{return !!localStorage.getItem(SAVE)||!!MEM;}catch(e){return !!MEM;}}
 
 /* ---------- Graphismes ---------- */
