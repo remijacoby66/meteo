@@ -594,7 +594,7 @@ function confUpd(ures){{const me=ures.h===G.clubId?0:1;const ep=winProb(G.clubId
   if(G.conf<25&&G.conf+d>=25)msg('Le président s\u2019inquiète','Les résultats ne sont pas à la hauteur. La confiance du président est en baisse : il faut réagir vite.');clubLife(ures);}}
 function weekTail(played){
  if(!G.postDone)postWeek(played);G.postDone=false;
- dncgCheck();worksWeek();scoutWeek();natWeek();if(C(G.clubId).budget>=10000)unlock('rich');if(G.lastGate&&G.lastGate.full)unlock('full');if(G.week===15&&(G.crep||40)>=55&&R()<.35){const id=jobOffers(1,(G.crep||40)+12)[0];if(id&&C(id).rep>C(G.clubId).rep)msg(`📞 Offre d\u2019emploi : ${C(id).name}`,`En pleine saison, ${C(id).name} te propose de prendre son équipe. Tu peux partir tout de suite… ou rester fidèle.`,{kind:'job',cid:id,done:false});}{const cp=captain();if(cp&&lead(cp)>.25)tf(.04);}
+ dncgCheck();worksWeek();scoutWeek();natWeek();vacWeek();if(C(G.clubId).budget>=10000)unlock('rich');if(G.lastGate&&G.lastGate.full)unlock('full');if(G.week===15&&(G.crep||40)>=55&&R()<.35){const id=jobOffers(1,(G.crep||40)+12)[0];if(id&&C(id).rep>C(G.clubId).rep)msg(`📞 Offre d\u2019emploi : ${C(id).name}`,`En pleine saison, ${C(id).name} te propose de prendre son équipe. Tu peux partir tout de suite… ou rester fidèle.`,{kind:'job',cid:id,done:false});}{const cp=captain();if(cp&&lead(cp)>.25)tf(.04);}
  G.week++;
  evExpire();if(G.week<34)genEvents();
  if(G.week>=SEASON_WEEKS&&G.week<=33)ensurePO(G.week);
@@ -685,7 +685,7 @@ function endSeason(){
  const leftAcad=acadSeasonEnd();academy(G.clubId).filter(p=>p.age<=18).forEach(p=>youth.push(p));
  const season=G.season;
  const euroOrder=t14.map(x=>x.id).filter(id=>C(id).div==='T14');
- G.season++;G.week=0;G.po=null;try{intlPick();}catch(e){}Object.values(G.players).forEach(p=>{p.o0=p.ovr;p.mr=[];});makeFixtures();setObjective();Object.values(G.clubs).forEach(autoLineup);buildEuro(euroOrder.concat(Object.values(G.clubs).filter(c=>c.div==='T14'&&!euroOrder.includes(c.id)).map(c=>c.id)));intlPick();
+ G.season++;G.week=0;G.po=null;G.vac=[];try{intlPick();}catch(e){}Object.values(G.players).forEach(p=>{p.o0=p.ovr;p.mr=[];});makeFixtures();setObjective();Object.values(G.clubs).forEach(autoLineup);buildEuro(euroOrder.concat(Object.values(G.clubs).filter(c=>c.div==='T14'&&!euroOrder.includes(c.id)).map(c=>c.id)));intlPick();
  G.inbox.forEach(x=>{if(x.kind==='offer')x.done=true;});
  msg(`Bilan de la saison ${season}-${String(season+1).slice(2)}`,`${uc.name} termine ${urk}e du ${DIVN[ud]}${poRes?' — '+poRes:''}. ${moved} Objectif ${ok?'atteint':'manqué'}. Primes (Ligue au classement${ok?' et sponsors pour l\u2019objectif atteint':''}) : ${fmtK(prize)}.\nChampion de Top 14 : ${C(champT).name}. Champion de Pro D2 : ${C(champP).name}.${myRet.length?'\nDépart(s) à la retraite : '+myRet.join(', ')+'.':''}${gone.length?'\nDéparts : '+gone.join(', ')+'.':''}${arrive.length?'\nArrivées (pré-contrats) : '+arrive.join(', ')+'.':''}`);
  msg('Centre de formation',`Nouvelle promotion d\u2019espoirs : ${youth.map(p=>`${pname(p)} (${PAB[p.pos]}, ${p.age} ans, note ${p.ovr}, potentiel ${p.pot})`).join(', ')}.${leftAcad.length?'\nQuittent le centre (22 ans sans contrat pro) : '+leftAcad.join(', ')+'.':''}`);
@@ -828,6 +828,7 @@ function vClub(){
  ${bizHtml()}
  <div class="card"><h3>Stade et billetterie</h3><div class="kv"><span>Capacité</span><b>${c.cap.toLocaleString('fr-FR')} places</b></div><div class="kv"><span>Prix moyen du billet</span><span><button class="btn s" data-a="price" data-v="-2">−</button> <b>${c.price||refPrice(c)} €</b> <button class="btn s" data-a="price" data-v="2">+</button></span></div>${G.lastGate?`<div class="kv"><span>Dernier match à domicile</span><b>${G.lastGate.n.toLocaleString('fr-FR')} spect.${G.lastGate.full?' · <span class="tag lst">Guichets fermés</span>':' · '+Math.round(G.lastGate.n/c.cap*100)+' %'}</b></div><div class="kv"><span>Recette</span><b>${fmtK(G.lastGate.rec)}</b></div>`:''}<div class="mut sm">Plus le billet est cher, plus la recette par spectateur monte, mais le stade se remplit moins. Les victoires, les gros adversaires et les derbys attirent du monde.</div><div class="sp"></div>${c.cap<40000?`<button class="btn w" data-a="stad">Agrandir de 1 500 places · ${fmtK(c.div==='T14'?1400:900)}</button>`:''}</div>
  <div class="list"><div class="row"><b>Installations</b></div>${fac('train','Centre d\u2019entraînement','Les joueurs progressent plus vite.')}${fac('form','Centre de formation','De meilleurs jeunes chaque été.')}${fac('med','Cellule médicale','Blessures plus courtes.')}<div class="row"><div class="f"><b>Agrandir le stade (+15 % de places)</b><small>${ws?`🏗️ Travaux en cours : encore ${ws.left} semaines`:'Plus de spectateurs, plus de recettes · travaux : 24 semaines'}</small></div>${ws?'<span class="tag lst">Chantier</span>':`<button class="btn s" data-a="stade">${fmtK(stCost)}</button>`}</div></div>
+ ${agentHtml()}
  ${scoutHtml()}
  ${G.nat?`<div class="card"><h3>🌍 Sélectionneur : ${NATN[G.nat.k]}</h3><div class="kv"><span>Bilan</span><b>${G.nat.w} V · ${G.nat.l} D</b></div><div class="mut sm">Tes matchs internationaux se jouent pendant les fenêtres de novembre et du Tournoi.</div><div class="sp"></div><button class="btn s" data-a="natQuit">Quitter la sélection</button></div>`:''}
  ${(G.legends||[]).length?`<div class="card"><h3>Panthéon du club</h3>${G.legends.map(l=>`<div class="kv"><span>🎖️ ${esc(l.n)} · ${l.pos}</span><b>${l.j} matchs</b></div>`).join('')}</div>`:''}
@@ -1082,7 +1083,7 @@ ACT.captM=()=>{const c=C(G.clubId);openModal(`<h2>Choisir le capitaine</h2><div 
 ACT.captS=v=>{G.capt=+v;G.captManual=true;closeModal();save();render();toast(pname(P(+v))+' est ton capitaine');};
 /* ---------- Réputation d'entraîneur et offres ---------- */
 function jobOffers(n,maxRep){const cr=G.crep||40;const L=Object.values(G.clubs).filter(c=>c.id!==G.clubId&&(c.div==='T14'||c.div==='PD2')&&c.rep<=(maxRep||cr+8)&&c.rep>=cr-35).sort(()=>R()-.5);return L.slice(0,n).map(c=>c.id);}
-function switchClub(cid){const old=C(G.clubId),c=C(cid);c.train=c.train||old.train||{focus:'equilibre',int:'normal'};G.clubId=cid;G.conf=60;G.fans=60;G.ev=[];G.pend=[];G.pacts=[];G.streak=0;G.capt=null;G.captManual=false;G.autoXV=true;G.autoTac=true;G.jiffS={n:0,m:0};G.lastRes=null;G.ban=false;G.dncg=0;G.works=[];
+function switchClub(cid){G.vac=(G.vac||[]).filter(v=>v.cid!==cid);G.apps=[];if(G.agent)G.agent.hunt=false;const old=C(G.clubId),c=C(cid);c.train=c.train||old.train||{focus:'equilibre',int:'normal'};G.clubId=cid;G.conf=60;G.fans=60;G.ev=[];G.pend=[];G.pacts=[];G.streak=0;G.capt=null;G.captManual=false;G.autoXV=true;G.autoTac=true;G.jiffS={n:0,m:0};G.lastRes=null;G.ban=false;G.dncg=0;G.works=[];
  autoLineup(old);autoLineup(c);setObjective();G.over=null;msg('🤝 Nouveau club : '+c.name,`Tu es le nouvel entraîneur de ${c.name} (${DIVN[c.div]}). Objectif fixé par le président : ${G.obj.t}.`,{kind:'news'});}
 ACT.job=v=>{const x=findMsg(v);if(!x||x.done)return;x.done=true;switchClub(x.cid);closeModal();UI.tab='home';save();render();toast('Bienvenue à '+C(x.cid).short+' !');};
 ACT.jobRef=v=>{const x=findMsg(v);if(x)x.done=true;cf(3);closeModal();save();render();toast('Tu restes fidèle à ton club (+confiance)');};
@@ -1170,6 +1171,28 @@ function natOffer(){if(G.nat||(G.crep||40)<70)return;const pool=(G.crep>=88?['FR
 /* ---------- Pré-saison ---------- */
 function friendlies(){const L=Object.values(G.clubs).filter(c=>c.div==='EUR'||c.div==='PD2'||c.div==='T14').filter(c=>c.id!==G.clubId).sort(()=>R()-.5).slice(0,2);const c=C(G.clubId);const res=L.map(o=>{const a=Math.round(15+R()*25+(c.rep-o.rep)*.2),b=Math.round(12+R()*22+(o.rep-c.rep)*.2);return `${c.short} ${Math.max(0,a)} – ${Math.max(0,b)} ${o.short}`;});
  const y=squad(G.clubId).filter(p=>p.age<=22).sort(()=>R()-.5).slice(0,3);y.forEach(p=>{if(p.ovr<p.pot)p.ovr++;p.form=clamp(p.form+.5,1,10);});return `Matchs amicaux : ${res.join(' · ')}.${y.length?' Les jeunes '+y.map(pname).join(', ')+' se sont montrés (+1).':''}`;}
+
+
+/* ---------- Agent du manager ---------- */
+const AGN=['Marc Delbos','Sandrine Lacoste','Patrick Vidal','Jean-Luc Ferrer'];
+function agent(){G.agent=G.agent||{n:pick(AGN),hunt:false};G.vac=G.vac||[];G.apps=G.apps||[];return G.agent;}
+function expRank(c){const L=Object.values(G.clubs).filter(x=>x.div===c.div).sort((a,b)=>b.rep-a.rep);return L.findIndex(x=>x.id===c.id)+1;}
+function coachHeat(c){if(c.div!=='T14'&&c.div!=='PD2')return 0;const st=standings(c.div);const rk=st.findIndex(x=>x.id===c.id)+1;return rk-expRank(c);}
+function vacWeek(){agent();if([8,14,20,26].includes(G.week)){Object.values(G.clubs).forEach(c=>{if(c.id===G.clubId||G.vac.some(v=>v.cid===c.id))return;const h=coachHeat(c);if(h>=4&&R()<.12+h*.03){G.vac.push({cid:c.id,w:G.week+4});msg(`📰 ${c.short} limoge son entraîneur`,`Après des résultats décevants, ${c.name} se sépare de son entraîneur. Le poste est vacant.`,{kind:'news'});}});}
+ G.vac=G.vac.filter(v=>v.w>G.week||G.week<v.w-4);
+ // réponses aux candidatures
+ const L=G.apps;G.apps=[];L.forEach(a=>{const c=C(a.cid);const vac=G.vac.some(v=>v.cid===a.cid);const ch=agentChance(c,vac);if(R()<ch){msg(`📞 ${c.name} dit oui !`,`Ton agent ${G.agent.n} a convaincu ${c.name}${vac?'':' de changer d\u2019entraîneur'}. Le poste est à toi si tu veux.`,{kind:'job',cid:c.id,done:false});}else msg(`❌ ${c.short} ne donne pas suite`,`${c.name} ${vac?'a choisi un autre profil':'garde son entraîneur actuel'}. Ta réputation : ${G.crep||40}/100.`,{kind:'tr'});});
+ // mandat de recherche
+ if(G.agent.hunt&&R()<.18){const id=jobOffers(1,(G.crep||40)+6)[0];if(id)msg(`📞 Ton agent a trouvé : ${C(id).name}`,`${G.agent.n} t\u2019a décroché une proposition de ${C(id).name} (${DIVN[C(id).div]}).`,{kind:'job',cid:id,done:false});}}
+function agentChance(c,vac){const cr=G.crep||40;return clamp(sig((cr-c.rep+(vac?14:-6))/7+(c.div==='PD2'?.6:0)),.03,.92);}
+function agentHtml(){const a=agent();const cur=C(G.clubId);const L=Object.values(G.clubs).filter(c=>(c.div==='T14'||c.div==='PD2')&&c.id!==G.clubId).map(c=>({c,vac:G.vac.some(v=>v.cid===c.id),ch:agentChance(c,G.vac.some(v=>v.cid===c.id))})).sort((x,y)=>(y.vac-x.vac)||(y.c.rep-x.c.rep));
+ const sent=id=>G.apps.some(x=>x.cid===id);
+ return `<div class="card"><h3>🕴️ Ton agent : ${esc(a.n)}</h3><div class="kv"><span>Ta réputation</span><b>${G.crep||40}/100</b></div>
+ <div class="row" style="padding-left:0;padding-right:0"><div class="f"><b>Chercher un nouveau club</b><small>${a.hunt?'Ton agent prospecte : des offres peuvent arriver chaque semaine.':'Ton agent attend tes consignes.'}</small></div><button class="btn s" data-a="agentHunt">${a.hunt?'Arrêter':'Lancer'}</button></div>
+ <div class="mut sm" style="margin:6px 0">Candidater auprès d\u2019un club : réponse la semaine suivante. Un poste vacant est bien plus facile à obtenir.</div>
+ <div class="list">${L.slice(0,40).map(({c,vac,ch})=>`<div class="row">${crest(c,26)}<div class="f"><b>${esc(c.name)}</b><small>${DIVN[c.div]} · ${vac?'<span class="tag lst">Poste vacant</span>':'entraîneur en place'} · chances ${ch>=.6?'bonnes':ch>=.3?'moyennes':'faibles'}</small></div>${sent(c.id)?'<span class="tag lst">Envoyé</span>':`<button class="btn s" data-a="agentApp" data-v="${c.id}">Candidater</button>`}</div>`).join('')}</div></div>`;}
+ACT.agentHunt=()=>{agent().hunt=!G.agent.hunt;save();render();toast(G.agent.hunt?'Ton agent cherche un club':'Recherche arrêtée');if(G.agent.hunt)cf(-3);};
+ACT.agentApp=v=>{agent();if(G.apps.length>=3){toast('3 candidatures en cours maximum');return;}G.apps.push({cid:v,w:G.week});save();render();toast('Candidature envoyée à '+C(v).short);};
 
 /* ---------- Événements entre les matchs ---------- */
 const FWD=['PIL','TAL','2L','3L'];
