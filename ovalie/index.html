@@ -582,6 +582,7 @@ function confUpd(ures){{const me=ures.h===G.clubId?0:1;const ep=winProb(G.clubId
 function weekTail(played){
  if(!G.postDone)postWeek(played);G.postDone=false;
  G.week++;
+ evExpire();if(G.week<34)genEvents();
  if(G.week>=SEASON_WEEKS&&G.week<=33)ensurePO(G.week);
  if(G.week===30)poNews();
  if(G.week>33){endSeason();}
@@ -737,6 +738,7 @@ function formOf(cid,div){const s=standings(div).find(x=>x.id===cid);return s?s.f
 const frm=f=>`<span class="frm">${f.map(x=>`<i class="${x}">${x}</i>`).join('')}</span>`;
 function vHome(){
  const c=C(G.clubId),m=userMatch();let h='';
+ h+=evCard();
  if(m){const opp=C(m.h===c.id?m.a:m.h);const home=m.h===c.id;const H=C(m.h),A=C(m.a);
   h+=`<div class="card"${m.div==='EUR'?' style="border-color:#3d5fa8;background:#132443"':''}><h3>${m.div==='EUR'?'⭐ '+CUPN[m.cup]+' · '+m.stage+(m.stage==='Poule'?' '+'ABCD'[m.pool]:''):m.div==='ACC'?"Match d'accession":(m.stage[0]==='J'?DIVN[m.div]+' · '+weekLabel(G.week):DIVN[m.div]+' · '+m.stage)}</h3><div class="vs"><div class="c">${crest(H,56)}<b>${esc(H.name)}</b></div><div class="mid">${m.neutral?'Terrain neutre':home?'Domicile':'Extérieur'}<div class="big" style="color:var(--txt)">VS</div></div><div class="c">${crest(A,56)}<b>${esc(A.name)}</b></div></div>
   <div class="sp"></div><div class="center sm mut">Forme de ${esc(opp.short)} : ${frm(formOf(opp.id,opp.div))||'—'}</div><div class="sp"></div><button class="btn p w" data-a="prematch">Préparer le match</button></div>`;}
@@ -943,7 +945,7 @@ function clubLife(r){updRecords(r);const c=C(G.clubId);const me=r.h===G.clubId?0
  msg('📰 '+fill(pick(HEAD[k]),{c:c.short,o:o.short}),`${C(r.h).name} ${r.s[0]} – ${r.s[1]} ${C(r.a).name}. Homme du match : ${pname(P(r.motm))}.`,{kind:'news'});
  const derby=REGION[c.id]&&REGION[c.id]===REGION[o.id];G.fans=clamp((G.fans||60)+(d>0?(home?3:4):d<0?(home?-4:-2):0)*(derby?1.6:1)+(d>=25?2:0)+(d<=-25?-3:0),5,100);
  G.streak=d<0?Math.min(0,G.streak||0)-1:d>0?Math.max(0,G.streak||0)+1:0;
- if(G.streak===-3)msg('🎤 Conférence de presse du président',`Après trois défaites de suite, le président de ${c.name} prend la parole devant la presse. Il attend ta réaction.`,{kind:'press',done:false});
+ pactsCheck(r,d);if(G.streak===-3)postEv('crisis');else postEv(k);
  if(G.streak===4)msg('🔥 Série en cours',`${c.name} enchaîne quatre victoires ! Les supporters sont aux anges.`,{kind:'news'});
  // temps de jeu
  squad(c.id).forEach(p=>{const played=r.ids[me].includes(p.id);if(played){p.nb=0;return;}if(away(p))return;p.nb=(p.nb||0)+1;const key=p.ovr>=clubStr(c.id)+1;
@@ -1019,6 +1021,85 @@ function afterWeek(wk){UI.rw=null;if(G.seasonEnd){const s=G.seasonEnd;G.seasonEn
 
 
 /* ---------- Transferts : négociation ---------- */
+
+
+/* ---------- Événements entre les matchs ---------- */
+const FWD=['PIL','TAL','2L','3L'];
+const tf=d=>squad(G.clubId).forEach(p=>{if(!p.inj)p.form=clamp(p.form+d,1,10);});
+const tfit=d=>squad(G.clubId).forEach(p=>{p.fit=clamp(p.fit+d,30,100);});
+const bud=d=>{C(G.clubId).budget+=d;};
+const cf=d=>{G.conf=clamp(G.conf+d,0,100);};const fn=d=>{G.fans=clamp((G.fans||60)+d,5,100);};
+const pf=(p,d)=>{p.form=clamp(p.form+d,1,10);};
+function evCtx(){const c=C(G.clubId),m=userMatch();const sq=squad(c.id).filter(p=>!away(p));const st=c.div!=='NAT'?standings(c.div):[];const rk=st.findIndex(x=>x.id===c.id)+1;
+ let opp=null,home=false,derby=false,orank=0;if(m){opp=C(m.h===c.id?m.a:m.h);home=m.h===c.id;derby=REGION[c.id]&&REGION[c.id]===REGION[opp.id];orank=st.findIndex(x=>x.id===opp.id)+1;}
+ const byO=[...sq].sort((a,b)=>b.ovr-a.ovr);return {c,m,opp,home,derby,rk,orank,sq,star:byO[0],vet:byO.find(p=>p.age>=30),young:byO.find(p=>p.age<=22),rnd:pick(sq),reserve:pick(byO.slice(23))||pick(sq)};}
+const N=p=>esc(pname(p));
+const EVS=[
+ {k:'pressPre',p:.5,ok:x=>x.m&&x.opp,b:x=>{const fav=x.orank&&x.rk&&x.orank<x.rk-4,und=x.orank&&x.orank>x.rk+4;
+   return {t:'🎤 Conférence de presse d\u2019avant-match',d:fav?`Un journaliste : « ${x.opp.name} est bien mieux classé que vous. Vous y croyez vraiment ? »`:und?`Un journaliste : « Contre ${x.opp.name}, tout le monde vous voit gagner. Pas de piège ? »`:`Un journaliste : « Comment tu abordes le match contre ${x.opp.name} ? »`,
+   o:[{l:fav?'« On n\u2019a rien à perdre, on va jouer libérés. »':'« On respecte tout le monde. »',f:()=>{tf(.2);return 'Tes joueurs abordent le match sereinement (+forme).';}},
+      {l:'« On va gagner ce match, je le dis. »',f:()=>{fn(4);tf(.3);G.pacts.push({t:'promise'});return 'Les supporters adorent (+supporters). Mais attention : si tu perds, le président ne va pas aimer.';}},
+      {l:'« Pas de commentaire. »',f:()=>{fn(-1);return 'La presse te trouve froid.';}}]};}},
+ {k:'derby',p:.9,ok:x=>x.derby&&x.home,b:x=>({t:'🔥 Semaine de derby',d:`Le derby contre ${x.opp.name} arrive. Toute la ville en parle. Les supporters veulent voir l\u2019équipe à l\u2019entraînement.`,
+   o:[{l:'Entraînement ouvert au public',f:()=>{fn(7);tfit(-2);return 'Ambiance de feu au stade d\u2019entraînement (+supporters, un peu de fatigue).';}},
+      {l:'Huis clos : on se concentre',f:()=>{tf(.35);fn(-2);return 'Le groupe est concentré à fond (+forme).';}}]})},
+ {k:'rest',p:.5,ok:x=>x.sq.reduce((s,p)=>s+p.fit,0)/x.sq.length<86,b:x=>({t:'🛌 Le capitaine demande un jour off',d:`${N(x.vet||x.star)} vient te voir : « Les gars sont cuits. Un jour de repos nous ferait du bien. »`,
+   o:[{l:'Accordé',f:()=>{tfit(7);tf(.1);return 'Les joueurs récupèrent (+physique).';}},{l:'Non, on bosse',f:()=>{tf(-.25);cf(1);return 'Le vestiaire râle un peu (−forme). Le président apprécie ta rigueur.';}}]})},
+ {k:'night',p:.35,ok:x=>x.rnd,b:x=>{const p=x.rnd;return {t:'🍻 Sortie nocturne',d:`${N(p)} a été vu en boîte à 3 h du matin, deux jours avant le match. Une photo circule sur les réseaux.`,
+   o:[{l:'Le mettre à l\u2019écart cette semaine',f:()=>{pf(p,-1.2);p.fit=Math.max(30,p.fit-20);tf(.25);return `${N(p)} est puni (forme et physique en baisse). Le groupe respecte ta fermeté (+forme).`;}},
+      {l:'Lui mettre une amende',f:()=>{bud(5);pf(p,-.4);return `${N(p)} paie 5 k€ d\u2019amende et s\u2019excuse.`;}},
+      {l:'Fermer les yeux',f:()=>{pf(p,.3);tf(-.3);return 'Le reste du vestiaire trouve ça injuste (−forme).';}}]};}},
+ {k:'sponsor',p:.4,ok:x=>x.m,b:x=>{const v=x.c.div==='T14'?rnd(5,12)*10:rnd(2,6)*10;return {t:'💼 Défi du sponsor',d:`Ton sponsor principal propose une prime de ${fmtK(v)} si tu bats ${x.opp.name}, et le double avec 15 points d\u2019écart.`,
+   o:[{l:'Accepter le défi',f:()=>{G.pacts.push({t:'bonus',v});tf(.15);return 'Défi accepté ! Les joueurs sont motivés.';}},{l:'Refuser poliment',f:()=>'Le sponsor comprend.'}]};}},
+ {k:'rumour',p:.35,ok:x=>x.star&&x.c.div!=='NAT',b:x=>{const p=x.star;const B=Object.values(G.clubs).filter(c=>c.div==='T14'&&c.id!==G.clubId&&c.rep>x.c.rep);const b=pick(B.length?B:Object.values(G.clubs).filter(c=>c.div==='T14'&&c.id!==G.clubId));return {t:'🗞️ Rumeur de transfert',d:`La presse annonce que ${b.name} veut ${N(p)}. Les journalistes attendent ta réaction.`,
+   o:[{l:'« Il n\u2019est pas à vendre. »',f:()=>{pf(p,.5);return `${N(p)} se sent soutenu (+forme).`;}},
+      {l:'« On écoutera les offres. »',f:()=>{pf(p,-.6);if(SUMMER.includes(G.week)||true){const amt=Math.round(value(p)*(1.1+R()*.3)/10)*10;msg(`Offre de ${b.short} pour ${pname(p)}`,`${b.name} propose ${fmtK(amt)} pour ${pname(p)}.`,{kind:'offer',pid:p.id,from:b.id,amt,done:false});}return `${b.short} fait une offre officielle (voir messages). ${N(p)} est un peu perturbé.`;}},
+      {l:'Ne rien dire',f:()=>{pf(p,-.2);return 'La rumeur enfle un peu.';}}]};}},
+ {k:'pres',p:.6,ok:x=>[8,18].includes(G.week),b:x=>({t:'👔 Rendez-vous avec le président',d:`Le président de ${x.c.name} te reçoit dans son bureau pour faire le point.`,
+   o:[{l:'Demander une rallonge de budget',f:()=>{if(G.conf>=55){const v=x.c.div==='T14'?250:120;bud(v);return `Le président accepte : +${fmtK(v)} pour le mercato.`;}cf(-6);return 'Mauvais timing : le président refuse sèchement (−confiance).';}},
+      {l:'Lui demander du temps',f:()=>{cf(4);return 'Il te renouvelle sa confiance (+confiance).';}},
+      {l:'Promettre de meilleurs résultats',f:()=>{cf(7);G.pacts.push({t:'promise'});return 'Il est content (+confiance)… mais il t\u2019attend au tournant dès le prochain match.';}}]})},
+ {k:'fans',p:.35,ok:x=>true,b:x=>({t:'📣 Les supporters',d:(G.fans||60)<45?'Un groupe de supporters mécontents veut te rencontrer pour exprimer sa colère.':'Le club des supporters demande une séance de dédicaces avec les joueurs.',
+   o:[{l:'Accepter',f:()=>{fn(7);tfit(-2);return 'Les supporters apprécient le geste (+supporters).';}},{l:'Refuser',f:()=>{fn(-5);return 'Ils le prennent mal (−supporters).';}}]})},
+ {k:'young',p:.3,ok:x=>academy(G.clubId).length,b:x=>{const e=[...academy(G.clubId)].sort((a,b)=>b.ovr-a.ovr)[0];return {t:'🌱 Un espoir se montre',d:`À l\u2019entraînement, ${N(e)} (${e.age} ans, ${POS[e.pos]}) a mis la misère aux pros. Le staff te parle de lui.`,
+   o:[{l:'Le faire passer pro',f:()=>{promote(e);e.form=clamp(e.form+1,1,10);return `${N(e)} rejoint le groupe pro, motivé à bloc !`;}},{l:'Le laisser progresser au centre',f:()=>{e.pot=Math.min(94,e.pot+2);e.ovr=Math.min(e.pot,e.ovr+1);return `${N(e)} continue de bosser au centre (+progression).`;}}]};}},
+ {k:'clash',p:.3,ok:x=>x.vet&&x.young&&x.vet!==x.young,b:x=>({t:'💥 Embrouille au vestiaire',d:`${N(x.vet)} et ${N(x.young)} se sont accrochés à l\u2019entraînement. Le ton est monté.`,
+   o:[{l:`Donner raison à ${esc(x.vet.fn)} (le cadre)`,f:()=>{pf(x.vet,.5);pf(x.young,-.8);return 'Le cadre est conforté, le jeune boude.';}},{l:`Donner raison à ${esc(x.young.fn)} (le jeune)`,f:()=>{pf(x.young,.6);pf(x.vet,-.7);tf(-.1);return 'Le jeune est relancé, mais le cadre le vit mal.';}},
+      {l:'Réunion d\u2019équipe',f:()=>{if(R()<.65){tf(.25);return 'La réunion soude le groupe (+forme).';}tf(-.15);return 'La réunion tourne mal, l\u2019ambiance reste tendue.';}}]})},
+ {k:'pain',p:.6,ok:x=>squad(G.clubId).some(p=>p.inj>0&&p.inj<=2&&p.ovr>=clubStr(G.clubId)),b:x=>{const p=squad(G.clubId).find(p=>p.inj>0&&p.inj<=2&&p.ovr>=clubStr(G.clubId));return {t:'🩹 Il veut jouer blessé',d:`${N(p)} n\u2019est pas guéri (encore ${p.inj} semaine${p.inj>1?'s':''}) mais il supplie de jouer.`,
+   o:[{l:'Le laisser jouer (risqué)',f:()=>{p.inj=0;p.fit=Math.min(p.fit,75);G.pacts.push({t:'risk',id:p.id});return `${N(p)} est disponible. Croise les doigts…`;}},{l:'Le laisser se soigner',f:()=>{pf(p,-.2);return 'Sage décision du staff médical.';}}]};}},
+ {k:'tv',p:.25,ok:x=>x.c.div!=='NAT',b:x=>({t:'📺 Proposition de documentaire',d:'Une chaîne veut filmer le club toute la semaine pour un documentaire.',
+   o:[{l:'Accepter (+40 k€)',f:()=>{bud(40);fn(3);tfit(-3);return 'Belle visibilité et un peu d\u2019argent. Les joueurs sont un peu dérangés (−physique).';}},{l:'Refuser',f:()=>'Le groupe reste tranquille.'}]})},
+ {k:'travel',p:.4,ok:x=>x.m&&!x.home&&!x.derby&&x.opp.div!=='EUR',b:x=>({t:'✈️ Déplacement',d:`Le déplacement à ${x.opp.name} est long. L\u2019intendant propose un vol charter.`,
+   o:[{l:'Prendre le charter (−25 k€)',f:()=>{bud(-25);tfit(5);return 'Voyage reposant (+physique).';}},{l:'Rester en car',f:()=>{tfit(-4);return 'Le voyage fatigue un peu les joueurs.';}}]})},
+ {k:'charity',p:.2,ok:x=>true,b:x=>({t:'❤️ Visite à l\u2019hôpital',d:'Le service pédiatrique de l\u2019hôpital invite les joueurs à venir voir les enfants.',
+   o:[{l:'Y aller avec tout le groupe',f:()=>{fn(5);cf(2);tf(.15);return 'Un super moment. Tout le monde en ressort grandi.';}},{l:'Envoyer deux joueurs',f:()=>{fn(2);return 'Petit geste apprécié.';}}]})},
+ {k:'agent',p:.4,ok:x=>x.star&&x.star.ctr<=G.season&&!x.star.pre&&G.week>=PRE_W[0],b:x=>{const p=x.star;return {t:'🕴️ L\u2019agent de '+esc(p.fn),d:`L\u2019agent de ${N(p)} appelle : son contrat finit en juin et d\u2019autres clubs se renseignent.`,
+   o:[{l:'« On va prolonger, promis. »',f:()=>{pf(p,.3);p.negN=0;return `${N(p)} est rassuré. Va vite lui proposer une prolongation (fiche du joueur).`;}},{l:'« On verra plus tard. »',f:()=>{pf(p,-.4);if(R()<.3){const b=pick(Object.values(G.clubs).filter(c=>c.div==='T14'&&c.id!==G.clubId));p.pre={club:b.id,wage:Math.round(demand(p)*1.1),yrs:2};return `Trop tard : ${N(p)} signe un pré-contrat avec ${esc(b.name)} !`;}return 'L\u2019agent raccroche, agacé.';}}]};}},
+];
+const POSTEV={
+ big:{t:'🎤 Conférence de presse',d:'Large victoire ! Les journalistes parlent déjà du titre.',o:[{l:'« On reste humbles. »',f:()=>{tf(.2);return 'Le groupe garde les pieds sur terre (+forme).';}},{l:'« On vise le titre ! »',f:()=>{fn(5);cf(3);G.pacts.push({t:'promise'});return 'Les supporters s\u2019enflamment. La pression monte pour le prochain match.';}}]},
+ win:{t:'🎤 Conférence de presse',d:'Belle victoire. Un journaliste te demande qui mettre en avant.',o:[{l:'Féliciter les avants',f:()=>{squad(G.clubId).filter(p=>FWD.includes(p.pos)).forEach(p=>pf(p,.3));return 'Les gros sont fiers (+forme des avants).';}},{l:'Féliciter les trois-quarts',f:()=>{squad(G.clubId).filter(p=>!FWD.includes(p.pos)).forEach(p=>pf(p,.3));return 'Les lignes arrière sont fières (+forme des arrières).';}},{l:'« C\u2019est le collectif. »',f:()=>{tf(.12);return 'Tout le monde apprécie.';}}]},
+ tight:{t:'🎤 Conférence de presse',d:'Victoire arrachée. « Vous avez eu chaud, non ? »',o:[{l:'« Gagner moche, c\u2019est gagner. »',f:()=>{cf(2);return 'Le président aime ce discours.';}},{l:'« On doit beaucoup mieux faire. »',f:()=>{if(R()<.6){tf(.3);return 'Le message passe (+forme).';}tf(-.2);return 'Les joueurs le prennent mal.';}}]},
+ lose:{t:'🎤 Conférence de presse',d:'Défaite. Les micros se tendent : « Que s\u2019est-il passé ? »',o:[{l:'« J\u2019assume. »',f:()=>{cf(3);return 'Le président apprécie ta franchise.';}},{l:'Critiquer l\u2019arbitrage',f:()=>{fn(4);if(R()<.45){bud(-15);return 'La Ligue te met 15 k€ d\u2019amende ! Mais les supporters sont avec toi.';}return 'Les supporters sont avec toi.';}},{l:'Secouer les joueurs',f:()=>{if(R()<.5){tf(.45);return 'Ça les pique au vif (+forme).';}tf(-.35);return 'Le vestiaire se braque (−forme).';}}]},
+ heavy:{t:'🎤 Conférence de presse',d:'Lourde défaite. L\u2019ambiance est glaciale en salle de presse.',o:[{l:'« J\u2019assume, c\u2019est ma faute. »',f:()=>{cf(4);fn(-1);return 'Le président salue ton courage.';}},{l:'Défendre tes joueurs',f:()=>{tf(.4);cf(-3);return 'Le vestiaire est soudé derrière toi, le président moins.';}},{l:'Annoncer des sanctions',f:()=>{cf(2);tf(-.3);fn(3);return 'Les supporters approuvent, les joueurs tirent la tête.';}}]},
+ crisis:{t:'🚨 Crise : trois défaites de suite',d:'Le président prend la parole devant la presse. Il attend ta réaction.',o:[{l:'« J\u2019assume. »',f:()=>{cf(6);fn(-2);return 'Le président apprécie ta franchise (+confiance).';}},{l:'Mise au vert de l\u2019équipe (−20 k€)',f:()=>{bud(-20);tf(.5);tfit(3);return 'Deux jours au calme à la montagne. Le groupe repart soudé (+forme).';}},{l:'Promettre du spectacle',f:()=>{fn(6);cf(-2);return 'Les supporters y croient (+supporters).';}}]},
+};
+function addEv(e,k){G.ev=G.ev||[];e.id=G.msgId++;e.k=k;e.wk=G.week;e.o=e.o.map(o=>({l:o.l}));G.ev.push(e);}
+const EVFN={};
+function genEvents(){G.ev=G.ev||[];G.pacts=G.pacts||[];G.evLast=G.evLast||{};if(G.over||G.ev.length>=2)return;const x=evCtx();if(!x.m&&R()<.6)return;
+ let n=R()<.75?1:R()<.35?2:0;const L=EVS.filter(e=>(G.evLast[e.k]===undefined||G.evLast[e.k]<=G.season*50+G.week-5)&&e.ok(x)).sort(()=>R()-.5);
+ for(const e of L){if(n<=0||G.ev.length>=2)break;if(R()>e.p)continue;const sd=rnd(1,1e9);const b=seeded(sd,()=>e.b(evCtx()));EVFN[e.k+'@'+G.week]=b;G.evLast[e.k]=G.season*50+G.week;addEv({t:b.t,d:b.d,o:b.o,src:'pre',kk:e.k,sd},e.k);n--;}}
+function seeded(s,f){const old=RNG;RNG=mulberry(s);try{return f();}finally{RNG=old;}}
+function postEv(k){if(R()>.55&&k!=='crisis')return;const b=POSTEV[k];G.ev=G.ev||[];if(G.ev.some(e=>e.src==='post'))return;addEv({t:b.t,d:b.d,o:b.o,src:'post',kk:k},k);G.ev[G.ev.length-1].wk=G.week+1;}
+function evRun(e,i){if(e.src==='post')return POSTEV[e.kk].o[i].f();const b=EVFN[e.kk+'@'+e.wk]||(()=>{const d=EVS.find(z=>z.k===e.kk);return seeded(e.sd||1,()=>d.b(evCtx()));})();EVFN[e.kk+'@'+e.wk]=b;const o=b.o[i]||b.o[b.o.length-1];return o.f();}
+ACT.ev=v=>{const [id,i]=v.split(':');const e=(G.ev||[]).find(z=>z.id==id);if(!e)return;G.pacts=G.pacts||[];let r='';try{r=evRun(e,+i)||'';}catch(err){r='';}G.ev=G.ev.filter(z=>z!==e);msg(e.t,e.d+'\nTon choix : '+e.o[+i].l+(r?'\n'+r:''),{kind:'ev'});save();render();toast(r||'C\u2019est noté');};
+function evExpire(){(G.ev||[]).forEach(e=>{if(e.wk<G.week){try{evRun(e,e.o.length-1);}catch(err){}msg(e.t,e.d+'\nTu n\u2019as pas répondu.',{kind:'ev'});}});G.ev=(G.ev||[]).filter(e=>e.wk>=G.week);}
+function pactsCheck(r,d){const L=G.pacts||[];G.pacts=[];L.forEach(q=>{
+ if(q.t==='promise'){if(d>0){cf(4);fn(3);msg('✅ Promesse tenue','Tu avais annoncé la victoire : c\u2019est fait. Le président et les supporters sont ravis.',{kind:'ev'});}else{cf(-6);fn(-4);msg('❌ Promesse non tenue','Tu avais promis la victoire… La presse et le président te le font payer.',{kind:'ev'});}}
+ if(q.t==='bonus'&&d>0){const v=d>=15?q.v*2:q.v;bud(v);msg('💰 Prime du sponsor',`Défi réussi : le sponsor verse ${fmtK(v)}.`,{kind:'ev'});}
+ if(q.t==='risk'){const p=P(q.id);if(p&&r.ids.some(a=>a.includes(p.id))&&R()<.35){p.inj=rnd(4,8);msg('🚑 Rechute de '+pname(p),`Le pari n\u2019a pas payé : ${pname(p)} rechute. Absent ${p.inj} semaines.`,{kind:'ev'});}}});}
+function evCard(){return (G.ev||[]).map(e=>`<div class="card" style="border-color:var(--gold)"><h3>${e.t}</h3><p style="margin:4px 0 10px">${e.d}</p>${e.o.map((o,i)=>`<button class="opt" data-a="ev" data-v="${e.id}:${i}"><b>${o.l}</b></button>`).join('')}</div>`).join('');}
 
 /* ---------- Mercato ---------- */
 const SUMMER=[0,1,2,3,4],PRE_W=[10,28];
