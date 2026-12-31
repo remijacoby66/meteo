@@ -283,7 +283,8 @@ function mkStaff(l,div){const N=NAMES.FRA;return {n:pick(N.f)+' '+pick(N.l),l,s:
 function initStaff(){const c=C(G.clubId);const l=clamp(Math.round((c.rep-40)/14),2,4);G.staff={};for(const k in STAFFR)G.staff[k]=mkStaff(clamp(l+rnd(-1,0),2,5),c.div);}
 const SL=k=>G.staff&&G.staff[k]?G.staff[k].l:3;
 /* sélections internationales */
-const INTLW={aut:[9,10,11],six:[21,22,23,24,25]};
+// doublons réels 2026-27 : J9 (7 nov., Championnat des Nations), J10 (28 nov., finales à Londres), J17 (20 févr., Tournoi des Six Nations)
+const INTLW={aut:[9,10],six:[18]};
 const SIXN=['FRA','ENG','IRL','SCO','WAL','ITA'];
 function intlPick(){const sel={};const byNat={};Object.values(G.players).forEach(p=>{if(!p.club||p.acad||!p.nat)return;(byNat[p.nat]=byNat[p.nat]||[]).push(p);});
  for(const n in byNat){const L=byNat[n].sort((a,b)=>b.ovr-a.ovr);const N=n==='FRA'?32:6;L.slice(0,N).forEach(p=>{if(p.ovr>=(n==='FRA'?79:76))sel[p.id]=n;});}G.intl=sel;}
@@ -603,7 +604,7 @@ function postWeek(played){
   if(own&&uc.train.int==='dur'&&!p.inj&&R()<.008){p.inj=rnd(1,3);msg('Blessure à l\u2019entraînement',`${pname(p)} s\u2019est blessé à l\u2019entraînement (${p.inj} sem.).`);}
  });
  if(G.intl){const mine=squad(G.clubId).filter(p=>G.intl[p.id]);const nxt=G.week+1;const sel=mine.filter(p=>onDuty(p,nxt)&&!onDuty(p,G.week)),back=mine.filter(p=>!onDuty(p,nxt)&&onDuty(p,G.week));
-  if(sel.length)msg('🌍 Sélections internationales',`${sel.length} joueur(s) partent en sélection (${INTLW.six.includes(nxt)?'Tournoi des Six Nations':'tests de novembre'}) : ${sel.map(p=>(FLAG[G.intl[p.id]]||'')+' '+pname(p)).join(', ')}. Ils manqueront les prochains matchs.`);
+  if(sel.length)msg('🌍 Sélections internationales',`${sel.length} joueur(s) partent en sélection (${INTLW.six.includes(nxt)?'Tournoi des Six Nations, J17 en doublon':'Championnat des Nations de novembre, J9 et J10 en doublon'}) : ${sel.map(p=>(FLAG[G.intl[p.id]]||'')+' '+pname(p)).join(', ')}. Ils manqueront les prochains matchs.`);
   if(back.length){back.forEach(p=>p.fit=Math.max(55,p.fit-12));msg('Retour des internationaux',`${back.map(pname).join(', ')} reviennent de sélection, un peu fatigués.`);}}
  // finances
  const sq=squad(G.clubId);const salW=sq.reduce((s,p)=>s+p.sal,0)*12/52;
